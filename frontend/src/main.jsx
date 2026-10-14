@@ -1,3 +1,4 @@
+import AXAccount from './AXAccount';
 import { PlatformReturnLink, PlatformHomeLink } from './PlatformNavigation.jsx';
 import { serviceUrl } from './serviceUrl.js';
 import React, { useEffect, useRef, useState } from 'react';
@@ -186,8 +187,7 @@ function App({user,onLogout}) {
       <a className="brand" href="#" onClick={e=>{e.preventDefault();setView('studio')}}><span className="brand-icon"><Layers3 size={24}/></span><div>WiaNews<small>NEWSLETTER AGENT</small></div></a>
       <div className="workspace-label">WORKSPACE</div>
       <nav><button className={view==='studio'?'active':''} onClick={()=>{setView('studio');setOpened(null)}}><Sparkles size={17}/>뉴스레터 만들기<ChevronRight size={14}/></button><button className={view==='archive'?'active':''} onClick={()=>{setView('archive');setOpened(null)}}><Bookmark size={17}/>뉴스레터 보관함</button><button className={view==='schedules'?'active':''} onClick={()=>{setView('schedules');setOpened(null)}}><CalendarClock size={17}/>구독 관리</button></nav>
-      <div className="side-bottom"><div className="profile"><span aria-hidden="true"><UserRound size={20}/></span><div>{user.full_name}<small>{user.team_name}</small></div><span className="online"/></div><button className="sidebar-logout" onClick={onLogout}>로그아웃</button></div>
-    </aside>
+      <AXAccount name={user.full_name} team={user.team_name} admin={false} onLogout={onLogout}/></aside>
     <div className="main-shell"><header className="topbar"><div><PlatformHomeLink/><ChevronRight size={13}/><span>WiaNews</span><ChevronRight size={13}/><strong>{view==='studio'?'뉴스레터 만들기':view==='schedules'?'구독 관리':'뉴스레터 보관함'}</strong></div><PlatformReturnLink/></header>
     <main>
       <div className="page-heading"><div><div className="eyebrow">YOUR WEEKLY TECH INTELLIGENCE</div><h1>{view==='schedules'?'구독 관리':view==='archive'?'뉴스레터 보관함':'기술의 흐름을, 한눈에.'}</h1><p>{view==='schedules'?'관심 있는 뉴스레터를 구독하고, 원하는 발행 주기를 설정하세요.':view==='archive'?'직접 만든 샘플과 구독으로 받아본 뉴스레터를 확인하세요.':'관심 있는 주제 하나를 알려주세요. 꼭 알아야 할 기술 소식을 Agent가 정리합니다.'}</p></div></div>
