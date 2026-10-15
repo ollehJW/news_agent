@@ -11,7 +11,7 @@ const target=new URL(process.env.BACKEND_ORIGIN||'http://127.0.0.1:9801');
 if(target.protocol!=='http:'||!['127.0.0.1','localhost'].includes(target.hostname))throw new Error('Backend must be local HTTP');
 const protocol=process.env.FRONTEND_PROTOCOL||'https';
 if(!['http','https'].includes(protocol))throw new Error('Invalid frontend protocol');
-const options=protocol==='https'?{cert:readFileSync(process.env.WIANEWS_TLS_CERT),key:readFileSync(process.env.WIANEWS_TLS_KEY),minVersion:'TLSv1.2'}:{};
+const options=protocol==='https'?{cert:readFileSync(process.env.WIANEWS_TLS_CERT),key:readFileSync(process.env.WIANEWS_TLS_KEY),minVersion:'TLSv1.2',maxVersion:'TLSv1.3',honorCipherOrder:true,ciphers:'TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-RSA-AES128-GCM-SHA256'}:{};
 const mime={'.pdf':'application/pdf','.mp4':'video/mp4','.webm':'video/webm','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','.ppt':'application/vnd.ms-powerpoint','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.woff':'font/woff','.woff2':'font/woff2'};
 const hop=new Set(['connection','keep-alive','proxy-authenticate','proxy-authorization','te','trailer','transfer-encoding','upgrade']);
 function headersWithoutHop(headers){const blocked=new Set([...hop,...String(headers.connection||'').toLowerCase().split(',').map(v=>v.trim())]);return Object.fromEntries(Object.entries(headers).filter(([key])=>!blocked.has(key)));}
@@ -51,5 +51,5 @@ const server=(protocol==='https'?https:http).createServer(options,async(req,res)
   }catch{error(res,500,'Unable to serve frontend');}
 });
 server.requestTimeout=120000;
-server.listen(Number(process.env.FRONTEND_PORT||9802),process.env.FRONTEND_HOST||'0.0.0.0',()=>console.log('WiaNews '+protocol.toUpperCase()+' frontend listening on '+(process.env.FRONTEND_PORT||9802)));
+server.listen(Number(process.env.FRONTEND_PORT||9802),(protocol === 'http' ? '127.0.0.1' : (process.env.FRONTEND_HOST || '0.0.0.0')),()=>console.log('WiaNews '+protocol.toUpperCase()+' frontend listening on '+(process.env.FRONTEND_PORT||9802)));
 for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),30000).unref();});
