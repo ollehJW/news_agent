@@ -7,7 +7,7 @@ from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from zoneinfo import ZoneInfo
 import httpx
 from fastapi import HTTPException
-from backend.core.limits import MAX_COLLECTION_QUERIES
+from backend.core.limits import MAX_COLLECTION_QUERIES, RESULTS_PER_QUERY
 from backend.news.article_images import article_image_url
 from backend.integrations.exa_usage import record_results
 
@@ -66,7 +66,7 @@ async def search_articles(queries,domains,start,end,on_progress,*,search_all_dom
                 for attempt in range(2):
                     try:
                         res=await client.post('https://api.exa.ai/search',headers={'x-api-key':key},json={
-                            'query':query['query'],'type':'auto','numResults':10,
+                            'query':query['query'],'type':'auto','numResults':RESULTS_PER_QUERY,
                             **({} if search_all_domains else {'includeDomains':[d['host'] for d in domains]}),
                             'startPublishedDate':lower.isoformat(),'endPublishedDate':upper.isoformat(),
                             'contents':{'text':{'maxCharacters':20000},'highlights':True}})
@@ -82,7 +82,7 @@ async def search_articles(queries,domains,start,end,on_progress,*,search_all_dom
                     except (ValueError,KeyError,TypeError):raise HTTPException(502,'Exa 검색 결과 형식이 올바르지 않습니다.') from None
                     record_results(len(results))
                     done+=1;await on_progress(0,f'검색 쿼리 {done}/{len(queries)}개 수집 완료')
-                    return results[:10]
+                    return results[:RESULTS_PER_QUERY]
         tasks=[asyncio.create_task(search(q)) for q in queries]
         try:groups=await asyncio.gather(*tasks)
         finally:

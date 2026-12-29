@@ -1,5 +1,7 @@
 """Sample-only relevance and semantic deduplication with index-only output."""
 import json
+from fastapi import HTTPException
+from backend.core.limits import MAX_ARTICLE_CANDIDATES
 from backend.integrations.llm_client import chat_completion, InvalidLLMResponse
 from backend.news.news_analysis_common import object_schema
 
@@ -17,7 +19,8 @@ Return ONLY the JSON object with keep_indices, a unique ascending list of suppli
 
 async def preprocess_articles(topic,articles,on_progress):
     if not articles:return []
-    if len(articles)>50:raise InvalidLLMResponse('Too many preprocessing candidates')
+    if len(articles) > MAX_ARTICLE_CANDIDATES:
+        raise HTTPException(500, f'수집된 기사 후보가 분석 한도 {MAX_ARTICLE_CANDIDATES}건을 초과했습니다.')
     await on_progress(1,f'기사 {len(articles)}건의 주제 관련성과 내용 중복을 함께 확인하고 있어요')
     payload={'topic':topic,'articles':[
         {'index':i,'title':a['title'],'published_at':a['published_at'],'url':a['url'],'highlights':a.get('highlights') or []}

@@ -1,5 +1,7 @@
 """Subscription-only topic filtering against recent collection history."""
 import json
+from fastapi import HTTPException
+from backend.core.limits import MAX_ARTICLE_CANDIDATES
 from backend.integrations.llm_client import chat_completion,InvalidLLMResponse
 from backend.news.news_analysis_common import object_schema
 
@@ -24,7 +26,8 @@ def evidence(article):
 
 async def preprocess_subscription_articles(topic,candidates,history):
     if not candidates:return [],None
-    if len(candidates)>50:raise InvalidLLMResponse('Too many subscription candidates')
+    if len(candidates) > MAX_ARTICLE_CANDIDATES:
+        raise HTTPException(500, f'수집된 기사 후보가 분석 한도 {MAX_ARTICLE_CANDIDATES}건을 초과했습니다.')
     raw=await chat_completion([
         {'role':'system','content':PROMPT},
         {'role':'user','content':json.dumps({'topic':topic,
