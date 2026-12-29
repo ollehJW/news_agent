@@ -143,7 +143,7 @@ def send_newsletter(body: SendBody,user=Depends(tracked_member_user)):
         for key in keys:
             member=members[key]
             if member.member_type=='internal':
-                row=db.execute('SELECT user_id,full_name,email FROM users WHERE user_id=? AND is_active=TRUE AND is_admin=FALSE',(member.user_id,)).fetchone()
+                row=db.execute('SELECT user_id,full_name,email FROM users WHERE user_id=? AND is_active=TRUE',(member.user_id,)).fetchone()
                 if not row or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',row['email'] or ''):
                     raise HTTPException(422,'이메일이 없거나 사용할 수 없는 수신자가 있습니다. 선택 목록을 확인해 주세요.')
                 recipients.append({'member_type':'internal','user_id':row['user_id'],'name':row['full_name'],'email_address':row['email'].strip().lower()})

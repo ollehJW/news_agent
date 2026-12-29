@@ -244,7 +244,7 @@ def sample_subscription_info(db,sample_id):
         FROM subscriptions s JOIN subscription_members m USING(subscription_id)
         LEFT JOIN users u ON u.user_id=m.user_id
         WHERE s.sample_id=? AND s.status='active' AND m.status='active'
-        AND (m.member_type='external' OR (u.is_active=TRUE AND u.is_admin=FALSE))
+        AND (m.member_type='external' OR (u.is_active=TRUE))
         AND trim(COALESCE(u.email,m.email_address,''))!=''""",(sample_id,)).fetchone()[0]
     return {'subscriber_count':count,'has_subscriptions':linked,'can_delete':not linked}
 

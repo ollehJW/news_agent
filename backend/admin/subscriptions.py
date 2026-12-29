@@ -63,7 +63,7 @@ def directory():
     with database() as db:
         return [dict(r) for r in db.execute('''SELECT u.user_id,u.employee_id,u.full_name,u.email,t.name AS team_name,r.name AS role_name
             FROM users u LEFT JOIN teams t USING(team_id) LEFT JOIN roles r USING(role_id)
-            WHERE u.is_active=TRUE AND u.is_admin=FALSE ORDER BY t.name,u.full_name,u.employee_id''')]
+            WHERE u.is_active=TRUE ORDER BY t.name,u.full_name,u.employee_id''')]
 
 
 @router.get('/{sid}')
@@ -93,8 +93,8 @@ def update_members(sid: str,body: MembersUpdate):
             if key in incoming:raise HTTPException(422,'중복된 구독자가 있습니다.')
             incoming[key]=m
             if m.member_type=='internal' and key not in existing:
-                if not db.execute('SELECT 1 FROM users WHERE user_id=? AND is_active=TRUE AND is_admin=FALSE',(m.user_id,)).fetchone():
-                    raise HTTPException(422,'활성 일반 사용자를 선택해 주세요.')
+                if not db.execute('SELECT 1 FROM users WHERE user_id=? AND is_active=TRUE',(m.user_id,)).fetchone():
+                    raise HTTPException(422,'활성 사내 사용자를 선택해 주세요.')
         for key,m in existing.items():
             if key not in incoming:db.execute('DELETE FROM subscription_members WHERE member_id=?',(m['member_id'],))
         for key,m in incoming.items():

@@ -95,7 +95,7 @@ def recipients_for_subscription(db,sid):
         CASE WHEN m.member_type='internal' THEN u.email ELSE m.email_address END AS email_address,
         CASE WHEN m.member_type='internal' THEN u.full_name ELSE m.email_address END AS name
         FROM subscription_members m LEFT JOIN users u USING(user_id)
-        WHERE m.subscription_id=? AND m.status='active' AND (m.member_type='external' OR (u.is_active=TRUE AND u.is_admin=FALSE))
+        WHERE m.subscription_id=? AND m.status='active' AND (m.member_type='external' OR (u.is_active=TRUE))
         ORDER BY m.member_type,m.member_id""",(sid,)).fetchall()
     recipients=[]
     for row in rows:

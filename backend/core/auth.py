@@ -107,8 +107,7 @@ def admin_user(user=Depends(ready_user)):
 
 
 def member_user(user=Depends(ready_user)):
-    if user['is_admin']:
-        raise HTTPException(403, '일반 사용자만 뉴스레터 기능을 사용할 수 있습니다.')
+    """Newsletter features are available to every ready account, including admins."""
     return user
 
 
@@ -202,7 +201,7 @@ def user_directory(response: Response, user=Depends(member_user)):
         rows = [dict(row) for row in db.execute("""SELECT u.user_id,u.employee_id,u.full_name,u.email,
             t.name AS team_name,r.name AS role_name FROM users u
             LEFT JOIN teams t ON t.team_id=u.team_id LEFT JOIN roles r ON r.role_id=u.role_id
-            WHERE u.is_active=TRUE AND u.is_admin=FALSE""")]
+            WHERE u.is_active=TRUE""")]
     return sorted(rows,key=lambda row: (row['team_name'] or '',
         ranks.index(row['role_name']) if row['role_name'] in ranks else len(ranks),
         row['full_name'],row['employee_id']))

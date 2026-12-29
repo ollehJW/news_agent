@@ -1,3 +1,4 @@
+import {userModeRequested} from './ModeSwitch.jsx';
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { authRequest, postAuth } from './authApi';
@@ -47,5 +48,5 @@ export default function AuthGate({ children }) {
     catch (e) { setNotice(e.message); }
   }
   if (!user) return <div className="auth-page">{notice ? <p role="alert">{notice}</p> : <><Loader2 className="spin" size={32}/><span>통합 로그인 확인 중</span></>}</div>;
-  return <>{notice && <div role="alert">{notice}</div>}{user.is_admin ? <AdminWorkspace user={user} onLogout={logout}/> : children(user, logout)}</>;
+  return <>{notice && <div role="alert">{notice}</div>}{user.is_admin && !userModeRequested() ? <AdminWorkspace user={user} onLogout={logout}/> : children(user, logout)}</>;
 }
