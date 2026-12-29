@@ -1,4 +1,5 @@
 export const MAX_COLLECTION_QUERIES = 10;
+export const weights = [['주제 적합성',30],['산업 활용성',25],['기술 성숙도',20],['기술 혁신성',15],['산업 파급력',10]];
 
 export function normalizeDomain(value) {
   const raw = value.trim();
@@ -21,12 +22,12 @@ const topics = [
 export function collectDemo(topic, domains, dates) {
   return topics.flatMap((t,i) => {
     const source = domains[i % domains.length];
-    const item = { id: `issue-${i}`, issue: `topic-${i}`, title: `${topic} · ${t[0]}`, summary: t[1], why: t[2], tag: topic, source: source.name, host: source.host, url: `https://${source.host}/`, date: dates.end, scores: [96-i*4, 94-i*3, 92-i*4, 95-i*2] };
+    const item = { id: `issue-${i}`, issue: `topic-${i}`, title: `${topic} · ${t[0]}`, summary: t[1], why: t[2], tag: topic, source: source.name, host: source.host, url: `https://${source.host}/`, date: dates.end, scores: [96-i*4, 94-i*3, 92-i*4, 95-i*2, 93-i*3] };
     return i < 3 ? [item, { ...item, id: `${item.id}-duplicate` }] : [item];
   });
 }
 export function rankAllNews(items) {
-  return [...new Map(items.map(n => [n.issue,n])).values()].map(n => ({...n, score: Math.round((n.scores[0]*40+n.scores[1]*30+n.scores[2]*30)/100), duplicates: items.filter(x=>x.issue===n.issue).length-1 })).sort((a,b)=>b.score-a.score);
+  return [...new Map(items.map(n => [n.issue,n])).values()].map(n => ({...n, score: Math.round(weights.reduce((sum,[,w],i)=>sum+(n.scores[i]??0)*w,0)/100), duplicates: items.filter(x=>x.issue===n.issue).length-1 })).sort((a,b)=>b.score-a.score);
 }
 export function rankNews(items) { return rankAllNews(items).filter(n=>n.score>=70).slice(0,5); }
 export function escapeHTML(value) { return String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }

@@ -14,6 +14,7 @@ from backend.samples.sample_lifecycle import editable_sample
 from backend.samples.runs import create_run,progress_run,set_step
 from backend.integrations.exa_search import search_articles
 from backend.samples.sample_preprocessing import preprocess_articles
+from backend.news.ranking import preferences, rank_newsletter
 from backend.news.news_scoring import score_articles
 from backend.news.article_repository import prepare_articles
 from backend.integrations.llm_client import ConfigurationError, InvalidLLMResponse
@@ -26,6 +27,8 @@ def snapshot(db,sid,uid):
     sample=dict(owned_sample(db,sid,uid))
     domains=sources(db,sid);queries=queries_for_sample(db,sid)
     revision={'sample':{k:sample[k] for k in ('sample_id','run_id','user_id','topic','collection_start_date','collection_end_date','search_all_domains')},'domains':domains,'queries':queries,'issues':[tuple(r) for r in db.execute('SELECT issue_id,article_id,rank FROM sample_issues WHERE sample_id=? ORDER BY issue_id',(sid,))]}
+    sample['preferred_types'] = preferences(db, sid)
+    revision['preferred_types'] = sample['preferred_types']
     return sample,domains,queries,json.dumps(revision,sort_keys=True)
 
 def save_result(sid,uid,revision,articles,scores):
@@ -39,8 +42,8 @@ def save_result(sid,uid,revision,articles,scores):
         by_id={a['article_id']:a for a in articles}
         for rank,score in enumerate(scores,1):
             a=by_id[score['article_id']]
-            db.execute('INSERT INTO sample_articles (sample_id,article_id,request_id) VALUES (?,?,?)',
-                       (target,a['article_id'],a.get('preprocessing_request_id')))
+            db.execute('INSERT INTO sample_articles (sample_id,article_id,request_id,ranking_json) VALUES (?,?,?,?)',
+                       (target,a['article_id'],a.get('preprocessing_request_id'),json.dumps(score['ranking'],ensure_ascii=False)))
             if rank<=5:
                 db.execute('INSERT INTO sample_issues (issue_id,sample_id,article_id,request_id,rank,created_at) VALUES (?,?,?,?,?,?)',
                            (str(uuid.uuid4()),target,a['article_id'],score['request_id'],rank,stamp))
@@ -63,6 +66,13 @@ async def run_collection(sid,uid,config,progress):
         progress_run(sample['run_id'],'news_scoring')
         await progress(2,f'전처리를 통과한 {len(retained)}개 이슈의 중요도를 평가하고 있어요')
         scores=await score_articles(sample['topic'],retained,end,progress,operation='sample_issue_scoring') if retained else []
+        if scores:
+            await progress(2, '주제 적합성과 산업 활용성을 평가하고 있어요')
+            by_id = {a['article_id']: a for a in retained}
+            for score in scores:
+                score['url'] = by_id[score['article_id']]['url']
+                score['published_at'] = by_id[score['article_id']]['published_at']
+            scores = await rank_newsletter(sample['topic'], scores, sample['preferred_types'], 'sample_issue_scoring')
         stage='sample_collection_save'
         result=save_result(sid,uid,revision,articles,scores)
         result['collection_stats']=counts

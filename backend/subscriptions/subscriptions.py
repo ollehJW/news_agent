@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Literal
+from backend.news.ranking import preferences
 from backend.core.auth import database, now
 from backend.core.error_storage import ErrorRoute, tracked_member_user as member_user
 
@@ -36,7 +37,7 @@ def sample_info(db,sample_id):
     domains=[r[0] for r in db.execute('SELECT d.host FROM sample_domains sd JOIN domains d USING(domain_id) WHERE sd.sample_id=? ORDER BY d.host',(sample_id,))]
     count=db.execute('SELECT count(*) FROM sample_issues WHERE sample_id=?',(sample_id,)).fetchone()[0]
     return {'id':sample_id,'title':row['topic'],'topic':row['topic'],'date':(row['saved_at'] or row['completed_at'] or row['created_at'])[:10],
-            'queries':[r[0] for r in db.execute('SELECT query FROM sample_queries WHERE sample_id=? ORDER BY position',(sample_id,))],'count':count,'domains':domains,'search_all_domains':bool(row['search_all_domains'])}
+            'preferred_types':preferences(db,sample_id),'queries':[r[0] for r in db.execute('SELECT query FROM sample_queries WHERE sample_id=? ORDER BY position',(sample_id,))],'count':count,'domains':domains,'search_all_domains':bool(row['search_all_domains'])}
 
 
 class StatusBody(BaseModel):

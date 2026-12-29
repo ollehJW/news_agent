@@ -5,7 +5,8 @@ import { serviceUrl } from './serviceUrl.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { UserRound, ArrowRight, ArrowLeft, Check, ChevronRight, Plus, X, Sparkles, Globe2, FileText, Layers3, Search, CalendarClock, CalendarDays, Download, ExternalLink, Loader2, CircleHelp, SlidersHorizontal, Bookmark, RotateCcw, Radio, Hash, CheckCheck } from 'lucide-react';
-import { initialDates } from './lib';
+import { initialDates, weights } from './lib';
+import ArticlePreferences, { defaultTypes } from './ArticlePreferences';
 import { DomainBox, DomainRecommendationModal } from './DomainSetup';
 import Scheduling from './Scheduling';
 import NewsletterArchive from './NewsletterArchive';
@@ -22,7 +23,7 @@ import './readability.css';
 
 
 const steps = ['주제·도메인 설정', '수집 기간 설정', '뉴스 분석·선정', '뉴스레터 완성'];
-const weights = [['기술적 중요성',40],['기술 주체 경쟁력',30],['파급력',30]];
+
 function Button({children, primary, className='', ...props}) { return <button className={`button ${primary?'primary':''} ${className}`} {...props}>{children}</button>; }
 function NewsletterSummaryProgress() {
   const dialog=useRef(null);
@@ -51,6 +52,7 @@ function App({user,onLogout}) {
   const [step,setStep] = useState(0);
   const [domains,setDomains] = useState([]);
   const [searchAllDomains,setSearchAllDomains]=useState(false);
+  const [preferredTypes,setPreferredTypes] = useState(defaultTypes);
   const [queries,setQueries] = useState([]);
   const [modal,setModal] = useState(false);
   const [candidates,setCandidates] = useState([]);
@@ -73,7 +75,7 @@ function App({user,onLogout}) {
   function updateTopic(value) {
     if(value.trim()!==topic.trim()){
       validationController.current?.abort();setApprovedTopic('');setValidation(null);setValidationOpen(false);
-      sampleRef.current=null;setQueries([]);setDomains([]);setSearchAllDomains(false);setCandidates([]);setIssues([]);setGenerated(null);
+      sampleRef.current=null;setPreferredTypes(defaultTypes);setQueries([]);setDomains([]);setSearchAllDomains(false);setCandidates([]);setIssues([]);setGenerated(null);
     }
     setTopic(value);setError('');
   }
@@ -110,7 +112,7 @@ function App({user,onLogout}) {
     setDomains(current=>current.map(d=>({...d,sampleId:id})));
   }
   async function syncSources(id,items,queryItems,allDomains=searchAllDomains) {
-    const result=await authRequest(`/samples/${id}/sources`,{method:'PUT',body:JSON.stringify({search_all_domains:allDomains,queries:queryItems?.map(q=>({query:q.query,recommendation_id:q.recommendation_id})),domains:items.map(d=>({host:d.host,custom:d.custom||d.sampleId!==id,recommendation_id:d.sampleId===id?d.recommendation_id:undefined}))})});
+    const result=await authRequest(`/samples/${id}/sources`,{method:'PUT',body:JSON.stringify({preferred_types:preferredTypes,search_all_domains:allDomains,queries:queryItems?.map(q=>({query:q.query,recommendation_id:q.recommendation_id})),domains:items.map(d=>({host:d.host,custom:d.custom||d.sampleId!==id,recommendation_id:d.sampleId===id?d.recommendation_id:undefined}))})});
     adoptSample(result.sample_id);
     const mapped=result.domains.map(d=>({...d,sampleId:result.sample_id}));setDomains(mapped);setQueries(result.queries||[]);setSearchAllDomains(Boolean(result.search_all_domains));return result.sample_id;
   }
@@ -182,7 +184,7 @@ function App({user,onLogout}) {
     setPending(true);setError('');
     try{const entry=await postAuth(`/newsletters/${generated.id}/save`);setGenerated(entry);setSaved(current=>[entry,...current.filter(n=>n.id!==entry.id)]);setToast('뉴스레터를 보관함에 저장했습니다.');}catch(err){setError(err.message);}finally{setPending(false);}
   }
-  function reset(){validationController.current?.abort();validationController.current=null;setCheckingTopic(false);setPending(false);setApprovedTopic('');setValidation(null);setValidationOpen(false);sampleRef.current=null;setQueries([]);setStep(0);setProgress(-1);setCandidates([]);setIssues([]);setGenerated(null);setOpened(null);setError('');setView('studio');}
+  function reset(){validationController.current?.abort();validationController.current=null;setCheckingTopic(false);setPending(false);setApprovedTopic('');setValidation(null);setValidationOpen(false);sampleRef.current=null;setPreferredTypes(defaultTypes);setQueries([]);setStep(0);setProgress(-1);setCandidates([]);setIssues([]);setGenerated(null);setOpened(null);setError('');setView('studio');}
   return <div className="app-shell">
     <aside className="sidebar">
       <a className="brand" href="#" onClick={e=>{e.preventDefault();setView('studio')}}><span className="brand-icon"><Layers3 size={24}/></span><div>WiaNews<small>NEWSLETTER AGENT</small></div></a>
@@ -202,6 +204,7 @@ function App({user,onLogout}) {
         <div className="topic-bottom-row"><div className="suggestions"><span><Sparkles size={13}/>주제 예시</span>{['Agentic AI 기술 및 활용 동향','전기차 통합 열관리 시스템 기술 동향','산업용 로보틱스 기술 동향'].map(example=><button key={example} disabled={pending} onClick={()=>updateTopic(example)}>{example}</button>)}</div>
         <div className="subject-check-action"><Button primary disabled={pending||!topic.trim()} onClick={checkTopic}>{checkingTopic?<Loader2 size={15} className="spin"/>:<Search size={15}/>} {checkingTopic?'주제 확인 중…':'이 주제로 시작하기'}</Button>{topicApproved&&<span className="subject-check-complete"><Check size={14}/>주제 확인 완료</span>}</div></div>
       </section>
+      {topicApproved&&<section className="panel"><ArticlePreferences value={preferredTypes} onChange={setPreferredTypes} disabled={pending}/></section>}
       {topicApproved&&<DomainBox searchAllDomains={searchAllDomains} onSearchScopeChange={changeSearchScope} onQueriesChange={changeQueries} queries={queries} domains={domains} disabled={pending} onChange={changeDomains} onRecommend={openDomains}/>}
       
       
@@ -217,7 +220,7 @@ function App({user,onLogout}) {
         <div className="step-navigation-back">{step>0&&<Button disabled={busy} onClick={previousStep}><ArrowLeft size={15}/>이전 · {steps[step-1]}</Button>}</div>
         <div className="step-navigation-next">{step===0?<Button primary disabled={busy||!topicApproved} onClick={nextPeriod}>다음 · 수집 기간 설정<ArrowRight size={15}/></Button>:step===1?<Button primary disabled={busy} onClick={collect}>뉴스 수집 시작<ArrowRight size={15}/></Button>:step===2?<Button primary disabled={busy||!issues.length} onClick={makeNewsletter}>뉴스레터 만들기<ArrowRight size={15}/></Button>:<><Button disabled={pending} onClick={reset}><RotateCcw size={15}/>새로 만들기</Button><Button disabled={pending||!generated} onClick={()=>download()}><Download size={15}/>HTML 다운로드</Button><Button primary disabled={pending||!generated} onClick={save}><Bookmark size={15}/>보관함에 저장</Button></>}</div>
       </nav>
-      </div><aside className="right-column"><section className="panel outcome"><div className="eyebrow">LESS NOISE, MORE SIGNAL</div><h2>읽어야 할 뉴스만,<br/>잘 정리된 한 통으로.</h2><p>여러 사이트를 오갈 필요 없이<br/>기술의 변화와 핵심 소식을 함께.</p><div className="mini-letter"><div className="mini-letter-top"><span>WiaNews</span><span>WEEKLY ↗</span></div><b>이번 주 기술 인사이트</b><div className="mini-summary"><span/><span/></div>{[1,2,3].map(i=><div className="mini-item" key={i}><em>0{i}</em><div><span/><span/></div></div>)}<div className="mini-bottom">CURATED BY YOUR AGENT</div></div><div className="outcome-bottom"><CheckCheck size={16}/>핵심 요약 · 선정 이슈 · 출처 링크</div></section><section className="panel criteria"><div className="section-title"><h3><SlidersHorizontal size={16}/>이렇게 선정해요</h3><span>100점 기준</span></div>{weights.map(([name,w])=><div className="weight" key={name}><span title={name==='기술 주체 경쟁력'?'보도 매체가 아닌 개발기업·연구주체의 규모, 기술력, 연구 성과 및 시장 경쟁력':undefined}>{name}</span><div><i style={{width:`${w*2}%`}}/></div><b>{w}%</b></div>)}<p>중요도 순으로 상위 5개를 기본 선택합니다. 최종 후보는 직접 변경할 수 있습니다.</p></section></aside></div>
+      </div><aside className="right-column"><section className="panel outcome"><div className="eyebrow">LESS NOISE, MORE SIGNAL</div><h2>읽어야 할 뉴스만,<br/>잘 정리된 한 통으로.</h2><p>여러 사이트를 오갈 필요 없이<br/>기술의 변화와 핵심 소식을 함께.</p><div className="mini-letter"><div className="mini-letter-top"><span>WiaNews</span><span>WEEKLY ↗</span></div><b>이번 주 기술 인사이트</b><div className="mini-summary"><span/><span/></div>{[1,2,3].map(i=><div className="mini-item" key={i}><em>0{i}</em><div><span/><span/></div></div>)}<div className="mini-bottom">CURATED BY YOUR AGENT</div></div><div className="outcome-bottom"><CheckCheck size={16}/>핵심 요약 · 선정 이슈 · 출처 링크</div></section><section className="panel criteria"><div className="section-title"><h3><SlidersHorizontal size={16}/>이렇게 선정해요</h3><span>100점 기준</span></div>{weights.map(([name,w])=><div className="weight" key={name}><span>{name}</span><div><i style={{width:`${w*2}%`}}/></div><b>{w}%</b></div>)}<p>선호 유형을 주제 적합성에 반영해 상위 5개를 추천합니다. 최종 후보는 직접 변경할 수 있습니다.</p></section></aside></div>
       </>}
       <footer className="page-footer"><span>WiaNews <span>·</span> 기술을 읽는 더 나은 방법</span><span>Designed for your next idea.</span></footer>
     </main></div>

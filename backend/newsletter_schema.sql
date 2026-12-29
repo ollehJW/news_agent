@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS domains (
  created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sample_newsletters (
+ preferred_types TEXT NOT NULL DEFAULT '["adoption","launch"]',
  sample_id TEXT PRIMARY KEY,
  html_content TEXT, total_summary TEXT,
  search_all_domains INTEGER NOT NULL DEFAULT 0 CHECK(search_all_domains IN (0,1)),
@@ -34,6 +35,7 @@ CREATE INDEX IF NOT EXISTS llm_requests_user_step ON llm_requests(user_id,step,s
 
 -- Shared, URL-unique article content and topic-independent evaluation cache.
 CREATE TABLE IF NOT EXISTS articles (
+ article_type TEXT, maturity_score INTEGER CHECK(maturity_score BETWEEN 0 AND 100),
  article_id TEXT PRIMARY KEY,
  domain_id TEXT REFERENCES domains(domain_id),
  url TEXT NOT NULL UNIQUE CHECK(length(trim(url))>0), title TEXT NOT NULL, newsletter_title TEXT,
@@ -51,6 +53,7 @@ CREATE INDEX IF NOT EXISTS articles_published ON articles(published_at);
 CREATE INDEX IF NOT EXISTS articles_request ON articles(request_id);
 
 CREATE TABLE IF NOT EXISTS subscripted_articles (
+ ranking_json TEXT,
  sample_id TEXT NOT NULL REFERENCES sample_newsletters(sample_id) ON DELETE CASCADE,
  article_id TEXT NOT NULL REFERENCES articles(article_id) ON DELETE RESTRICT,
  request_id TEXT REFERENCES llm_requests(request_id) ON DELETE SET NULL,
@@ -108,6 +111,7 @@ CREATE INDEX IF NOT EXISTS sample_domains_request ON sample_domains(request_id);
 
 
 CREATE TABLE IF NOT EXISTS sample_articles (
+ ranking_json TEXT,
  sample_id TEXT NOT NULL REFERENCES sample_newsletters(sample_id) ON DELETE CASCADE,
  article_id TEXT NOT NULL REFERENCES articles(article_id) ON DELETE RESTRICT,
  request_id TEXT REFERENCES llm_requests(request_id) ON DELETE SET NULL,

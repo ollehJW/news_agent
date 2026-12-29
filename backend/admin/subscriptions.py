@@ -5,6 +5,7 @@ import uuid
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from backend.news.ranking import PreferredTypes, preferences, set_preferences
 from backend.core.limits import MAX_COLLECTION_QUERIES
 from backend.core.auth import admin_user, database, now
 from backend.subscriptions.members import MemberBody, members_info
@@ -30,6 +31,7 @@ def detail(db,sid):
     result={**dict(sub),**settings_info(settings,sample['topic']), 'topic':sample['topic'],
         'owner_name':owner['full_name'],'owner_employee_id':owner['employee_id'],
         'owner_team_name':owner['team_name'],'owner_role_name':owner['role_name'],
+        'preferred_types':preferences(db,sub['sample_id']),
         'members':members_info(db,sid),'search_all_domains':bool(sample['search_all_domains']),
         'queries':[r[0] for r in db.execute('SELECT query FROM sample_queries WHERE sample_id=? ORDER BY position',(sub['sample_id'],))],
         'domains':[r[0] for r in db.execute('SELECT d.host FROM sample_domains sd JOIN domains d USING(domain_id) WHERE sd.sample_id=? ORDER BY host',(sub['sample_id'],))],
@@ -109,6 +111,7 @@ def update_members(sid: str,body: MembersUpdate):
 
 
 class SourceConditions(BaseModel):
+    preferred_types: PreferredTypes | None = None
     model_config=ConfigDict(extra='forbid')
     queries: list[str]=Field(min_length=1,max_length=MAX_COLLECTION_QUERIES)
     domains: list[str]=Field(default_factory=list,max_length=100)
@@ -156,10 +159,13 @@ def update_publication_in_db(db,sid,body):
     sources_changed=(current['queries']!=body.queries or current['domains']!=body.domains or current['search_all_domains']!=body.search_all_domains)
     if db.execute("SELECT 1 FROM subscription_publication_jobs WHERE subscription_id=? AND status='running'",(sid,)).fetchone():
         raise HTTPException(409,'발행 중인 구독은 발행 완료 후 수정해 주세요.')
-    if sources_changed and (db.execute("SELECT 1 FROM subscription_collection_runs WHERE sample_id=? AND status='running'",(sample_id,)).fetchone() or
+    preference_changed = body.preferred_types is not None and body.preferred_types != current['preferred_types']
+    if (sources_changed or preference_changed) and (db.execute("SELECT 1 FROM subscription_collection_runs WHERE sample_id=? AND status='running'",(sample_id,)).fetchone() or
         db.execute("SELECT 1 FROM subscription_publication_jobs j JOIN subscriptions s USING(subscription_id) WHERE s.sample_id=? AND j.status='running'",(sample_id,)).fetchone()):
         raise HTTPException(409,'같은 샘플의 수집 또는 발행이 진행 중입니다. 완료 후 수정해 주세요.')
     write_settings(db,sid,body)
+    if preference_changed:
+        set_preferences(db, sample_id, body.preferred_types)
     if sources_changed:
         existing={r['query'].casefold():dict(r) for r in db.execute('SELECT * FROM sample_queries WHERE sample_id=?',(sample_id,))}
         db.execute('DELETE FROM sample_queries WHERE sample_id=?',(sample_id,))

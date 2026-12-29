@@ -30,12 +30,12 @@
 
 ### 공통 기사와 레터 연결
 
-- `articles`: 정규화 URL을 UNIQUE 키로 기사 정보, highlights, 요약, 점수 4종을 한 번 저장합니다. `request_id`는 평가 LLM 호출입니다. `score_version`, `scored_at`는 평가 버전과 평가 시간을 기록합니다.
+- `articles`: 정규화 URL을 UNIQUE 키로 기사 정보, highlights, 요약, 기사 유형과 공통 점수을 한 번 저장합니다. `request_id`는 평가 LLM 호출입니다. `score_version`, `scored_at`는 평가 버전과 평가 시간을 기록합니다.
 - `sample_articles(sample_id, article_id, request_id)`: 전처리를 통과한 기사 연결입니다. `request_id`는 해당 수집의 주제·중복 전처리 호출입니다.
 - `subscripted_articles(sample_id, article_id, request_id, run_id, collected_at)`: 같은 샘플을 구독하는 사용자들이 공유하는 전처리 통과 기사 연결입니다. collected_at은 해당 샘플에 추가한 시각입니다.
-- `sample_issues`, `subscripted_issues`: 레터에 선택한 기사와 `rank`만 관리하며 점수는 기사에서 읽습니다. 샘플의 기본 선택은 상위 5개입니다.
-- URL이 같고 평가 버전·기본 점수 3종·요약이 유효하면 평가 LLM을 생략합니다. 주제는 평가 입력에서 제외하며 주제 적합성·중복 전처리는 수집마다 실행합니다. 전처리 탈락 기사는 이번 샘플에 연결하지 않습니다.
-- 총점은 기술적 중요성 40%, 기술 주체 경쟁력 30%, 파급력 30%를 합산해 정수로 반올림합니다. 최신성은 점수에 포함하지 않습니다.
+- `sample_issues`, `subscripted_issues`: 레터에 선택한 기사와 `rank`만 관리하며 각 뉴스레터의 점수와 추천 근거는 sample_articles 또는 subscripted_articles의 ranking_json에 저장합니다. 샘플의 기본 선택은 상위 5개입니다.
+- URL이 같고 평가 버전·기본 점수 3종·요약이 유효하면 평가 LLM을 생략합니다. 주제 적합성·산업 활용성은 공통 평가와 별도로 분석하며 주제 적합성·중복 전처리는 수집마다 실행합니다. 전처리 탈락 기사는 이번 샘플에 연결하지 않습니다.
+- 총점은 주제 적합성 30%, 산업 활용성 25%, 기술 성숙도 20%, 기술 혁신성 15%, 산업 파급력 10%를 합산해 정수로 반올림합니다. 선호 유형에 속하지 않는 기사의 주제 적합성은 절반으로 반올림해 반영합니다. 최신성은 점수에 포함하지 않습니다.
 - 동일 URL의 동시 평가를 프로세스 내 잠금으로 합칩니다. DB URL UNIQUE 제약은 여러 프로세스에서도 기사 행 중복을 막습니다. 여러 워커를 운영할 경우 평가 호출 자체의 중복까지 막으려면 분산 잠금이 추가로 필요합니다.
 - 완성된 샘플을 복사해도 기사 ID는 재사용하고 연결·선택 행만 복사합니다. 선택 API는 순서가 있는 `article_ids` 배열을 받습니다.
 - 기존 전처리 호출을 정확히 역추적할 수 없는 샘플 연결의 `request_id`는 NULL로 이전합니다. 기존 평가 요청은 `articles.request_id`로 보존합니다.
@@ -89,7 +89,7 @@ Group email sends one SMTP DATA transaction to up to 100 selected users; duplica
 
 ### Subscription scoring
 - After collection commits, `subscriptions/scoring.py` loads all articles linked to that sample and evaluates only rows for which `evaluation_complete` is false. Existing valid scores, Korean newsletter headlines and summaries are reused across samples/subscriptions.
-- Uses shared `news/news_scoring.py`: technical 40%, organization 30%, impact 30%. Results, headline, summary, score version/time and evaluation request_id are stored in `articles`; `llm_requests.step` is `subscription_article_scoring`, with the triggering user and token usage. Preprocessing request IDs in collection runs and article links are preserved.
+- Uses shared `news/news_scoring.py`: shared innovation, maturity and impact scores. Results, headline, summary, score version/time and evaluation request_id are stored in `articles`; `llm_requests.step` is `subscription_article_scoring`, with the triggering user and token usage. Preprocessing request IDs in collection runs and article links are preserved.
 - Evaluation failure does not undo collection. Raw rows remain available; the next daily collection or a manual collection call retries incomplete evaluations, including older articles. Calling an already completed collection skips Exa/preprocessing and retries evaluation only. Scoring has a separate 360-second timeout. The scoring step itself does not create issues, editions or emails; scheduled publication handles these separately.
 
 ### Subscription members
@@ -101,7 +101,7 @@ The shared recipient dialog has employee and other-email tabs in both subscripti
 ### Scheduled subscription publication and mailing
 - `subscriptions/publication.py` and a separate scheduler task evaluate daily/weekly/monthly schedules every 30 seconds. Eligible active subscriptions created by 08:00 KST are processed at/after 08:00 on the scheduled date. A late restart catches up on the same day; older missed publication dates are not automatically mailed. Month-end dates clamp to the last day of shorter months.
 - Coverage ends yesterday, because 05:00 collection fetches yesterday. The first period starts at the later of configured start_date and subscription creation date (KST). Following periods start the day after the prior delivered coverage end (the previous publication date for normal 08:00 editions). This preserves inclusive publication-day boundaries without counting an unfinished current day.
-- Require yesterday's shared collection to be complete and all stored period candidates to have valid evaluations. Take the top five candidates with total_score >=50 (score descending, then publication date descending and article ID). A subscription-specific index-only LLM call checks final relevance and redundancy; retained issues keep this score order. Then generate issue highlights via the shared summary prompt, tracked as subscription_newsletter_summary. Empty/low-quality periods do not send empty newsletters.
+- Require yesterday's shared collection to be complete and all stored period candidates to have valid evaluations. Rank all candidates using the newsletter topic and preferences before taking up to five with a newsletter score of at least 50. Break ties by date descending and URL ascending. A subscription-specific index-only LLM call checks final relevance and redundancy; retained issues keep this score order. Then generate issue highlights via the shared summary prompt, tracked as subscription_newsletter_summary. Empty/low-quality periods do not send empty newsletters.
 - Store selected subscripted_issues, a shared subscripted_newsletters edition, and last_issued_newsletter_id. One edition is reused for the same sample_id and coverage period; source subscriptions retain their individual delivery jobs. The service runs a single worker; per-edition async locks avoid duplicate generation and the DB unique coverage key prevents duplicate edition records.
 - Each subscription resolves current internal users.email and external email_address immediately before sending. Inactive internal users are excluded. Send one MIME message with all distinct addresses in To; A10 and B20 produce two SMTP submissions. Existing inline image attachments and newsletter rendering are reused. Manual sending stays available.
 - `mailing.subscription_id` links automatic delivery to its subscription; a unique subscription/edition index and durable request identity prevent duplicate submissions. Recipient snapshots, per-address results, and timestamps remain in mailing. At least one accepted recipient creates subscription_history; actual SMTP acceptance is not an inbox delivery guarantee.

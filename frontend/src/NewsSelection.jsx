@@ -1,7 +1,9 @@
 import React from 'react';
 import { Check, Plus, Eye, ExternalLink, Loader2, X } from 'lucide-react';
 
-const weights = [['기술적 중요성', 40], ['기술 주체 경쟁력', 30], ['파급력', 30]];
+import { articleTypes } from './ArticlePreferences';
+import { weights } from './lib';
+const legacyWeights = [['기술적 중요성', 40], ['기술 주체 경쟁력', 30], ['파급력', 30]];
 
 export default function NewsSelection({ candidates, selected, busy, progress=0, progressMessage='', collectionStats=null, disabled=false, onToggle }) {
   return <section className="panel result-panel">
@@ -40,7 +42,8 @@ export default function NewsSelection({ candidates, selected, busy, progress=0, 
         </div>
         <div className="score-popover" id={`reason-${n.id}`} popover="auto" role="dialog" aria-labelledby={`reason-title-${n.id}`}>
           <header><h3 id={`reason-title-${n.id}`}>추천 이유 <span>{n.score}점</span></h3><button popoverTarget={`reason-${n.id}`} popoverTargetAction="hide" aria-label="추천 이유 닫기"><X size={18}/></button></header>
-          <dl>{weights.map(([label, weight], i) => <div key={label}><dt title={label==='기술 주체 경쟁력'?'보도 매체가 아닌 개발기업·연구주체의 규모, 기술력, 연구 성과 및 시장 경쟁력':undefined}>{label} <small>{weight}%</small></dt><dd>{n.scores[i]}점</dd></div>)}</dl>
+          {n.reason&&<div className="article-rationale"><strong>{articleTypes[n.articleType]}{n.preferred===false?' · 선호 유형 외 (주제 적합성 50% 반영)':''}</strong>{n.reason}</div>}
+          <dl>{(n.scores.length===5?weights:legacyWeights).map(([label, weight], i) => <div key={label}><dt>{label} <small>{weight}%</small></dt><dd>{n.scores[i]}점</dd></div>)}</dl>
         </div>
       </article>)}
   </section>;

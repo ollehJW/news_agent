@@ -4,7 +4,7 @@ from backend.news.newsletter_summary import generate_newsletter_summary
 from backend.core.tracking import sample_context
 from backend.core.error_storage import record_sample_error
 from backend.samples.runs import create_run,set_step,prepare_configuration
-from backend.news.scoring_rules import weighted_scores
+from backend.news.ranking import PreferredTypes, preferences, set_preferences
 import json
 import asyncio
 import uuid
@@ -84,7 +84,7 @@ def sources(db, sample_id, selected_only=True):
 
 
 def issue_rows(db, sample_id):
-    rows = db.execute('''SELECT a.*,i.issue_id,i.rank AS selected_rank,d.host
+    rows = db.execute('''SELECT a.*,sa.ranking_json,i.issue_id,i.rank AS selected_rank,d.host
         FROM sample_articles sa JOIN articles a ON a.article_id=sa.article_id
         LEFT JOIN sample_issues i ON i.article_id=a.article_id AND i.sample_id=sa.sample_id
         LEFT JOIN domains d ON d.domain_id=a.domain_id
@@ -92,12 +92,18 @@ def issue_rows(db, sample_id):
     sample = db.execute('SELECT topic,collection_end_date FROM sample_details WHERE sample_id=?', (sample_id,)).fetchone()
     topic=sample['topic']
     rows=[dict(r) for r in rows]
-    for r in rows:r.update(weighted_scores(r))
+    for r in rows:
+        ranking = json.loads(r['ranking_json']) if r['ranking_json'] else {}
+        r['ranking'] = ranking
+        if ranking:
+            r['total_score'] = ranking['score']
     rows.sort(key=lambda r:(-(r['total_score'] or 0),-date.fromisoformat(r['published_at']).toordinal() if r['published_at'] else 0,r['url']))
     return [{'id': r['article_id'], 'issue': r['issue_id'], 'article_id':r['article_id'], 'title': r['newsletter_title'] or r['title'], 'originalTitle':r['title'], 'newsletterTitle':r['newsletter_title'], 'summary': r['summary'],
              'url': r['url'], 'source': r['host'], 'host': r['host'], 'date': r['published_at'],
              'imageUrl': r['image_url'], 'imageAlt': r['newsletter_title'] or r['title'], 'tag': topic,
-             'scores': [r['technical_score'],r['organization_score'],r['impact_score']],
+             'scores': r['ranking'].get('scores', [r['technical_score'],r['organization_score'],r['impact_score']]),
+             'articleType': r['ranking'].get('article_type'), 'preferred': r['ranking'].get('preferred'),
+             'reason': r['ranking'].get('reason'),
              'score': r['total_score'], 'duplicates': 0, 'selected': r['issue_id'] is not None,
              'rank':r['selected_rank'], 'default_selected': index<5} for index,r in enumerate(rows)]
 
@@ -127,7 +133,7 @@ def list_sample_runs(user=Depends(member_user)):
 def get_sample(sample_id: str, user=Depends(member_user)):
     with database() as db:
         sample = dict(owned_sample(db, sample_id, user['user_id']))
-        return {**sample, 'domains': sources(db, sample_id), 'recommendations': sources(db, sample_id, False),
+        return {**sample, 'preferred_types': preferences(db, sample_id), 'domains': sources(db, sample_id), 'recommendations': sources(db, sample_id, False),
                 'issues': issue_rows(db, sample_id), 'queries': queries_for_sample(db, sample_id)}
 
 
@@ -143,6 +149,7 @@ class SourceInput(BaseModel):
 
 
 class SourcesBody(BaseModel):
+    preferred_types: PreferredTypes | None = None
     search_all_domains: bool | None = None
     domains: list[SourceInput] = Field(max_length=20)
     queries: list[QueryInput] | None = Field(default=None,max_length=MAX_COLLECTION_QUERIES)
@@ -161,6 +168,7 @@ def set_sources(sample_id: str, body: SourcesBody, user=Depends(member_user)):
         owned_sample(db, sample_id, user['user_id'])
         sid,_=editable_sample(db,sample_id)
         prepare_configuration(db,sid)
+        set_preferences(db, sid, body.preferred_types)
         if body.search_all_domains is not None:
             db.execute('UPDATE sample_newsletters SET search_all_domains=? WHERE sample_id=?',(int(body.search_all_domains),sid))
         chosen=[]
@@ -191,7 +199,7 @@ def set_sources(sample_id: str, body: SourcesBody, user=Depends(member_user)):
         if body.queries is not None:
             save_selected_queries(db,sid,sample_id,user['user_id'],body.queries)
         set_step(db,sid,'source_setup')
-        return {'search_all_domains':bool(db.execute('SELECT search_all_domains FROM sample_newsletters WHERE sample_id=?',(sid,)).fetchone()[0]),'sample_id':sid,'domains':sources(db,sid),'queries':queries_for_sample(db,sid)}
+        return {'preferred_types':preferences(db,sid),'search_all_domains':bool(db.execute('SELECT search_all_domains FROM sample_newsletters WHERE sample_id=?',(sid,)).fetchone()[0]),'sample_id':sid,'domains':sources(db,sid),'queries':queries_for_sample(db,sid)}
 
 
 class PeriodBody(BaseModel):

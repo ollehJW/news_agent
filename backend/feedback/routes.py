@@ -77,7 +77,7 @@ def create_feedback(sid: str,body: FeedbackBody,user=Depends(member_user)):
         if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',email):raise HTTPException(422,'처리 결과를 받을 이메일이 없습니다. 관리자에게 계정 이메일 등록을 요청해 주세요.')
         sample=sample_info(db,sub['sample_id'])
         setting=db.execute('SELECT name FROM subscription_settings WHERE subscription_id=?',(sid,)).fetchone()
-        conditions={k:sample[k] for k in ('queries','domains','search_all_domains')}
+        conditions={k:sample[k] for k in ('queries','domains','search_all_domains','preferred_types')}
         db.execute('''INSERT INTO subscription_feedback(feedback_id,subscription_id,sample_id,user_id,requester_name,requester_email,
             subscription_name,topic,conditions_json,content,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)''',
             (fid,sid,sub['sample_id'],user['user_id'],person['full_name'],email,setting['name'] if setting else sample['topic'],sample['topic'],json.dumps(conditions,ensure_ascii=False),body.content,now()))
@@ -168,7 +168,7 @@ def decide(fid: str,body: DecisionBody,user=Depends(admin_user)):
             settings=PublicationUpdate(name=current['name'],frequency=current['frequency'],weekdays=current['weekdays'],
                 month_day=current['monthDay'],start_date=current['startDate'] or current['created_at'][:10],**body.sources.model_dump())
             saved=update_publication_in_db(db,row['subscription_id'],settings)
-            changes={key:{k:value[k] for k in ('queries','domains','search_all_domains')}
+            changes={key:{k:value[k] for k in ('queries','domains','search_all_domains','preferred_types')}
                 for key,value in [('before',current),('after',saved)]}
         stamp=now()
         events.append(dict(id=event_id,status=body.status,response=body.response,email=row['requester_email'],handled_by=user['user_id'],handled_at=stamp,mail_status='processing',mail_completed_at=None,source_input=body.sources.model_dump() if body.sources else None,source_changes=changes))

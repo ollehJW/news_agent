@@ -13,6 +13,7 @@ from backend.core.auth import database,now
 from backend.core.error_storage import record_error
 from backend.core.tracking import llm_user_context
 from backend.news.article_repository import decode
+from backend.news.ranking import preferences, rank_newsletter
 from backend.news.scoring_rules import evaluation_complete
 from backend.news.newsletter_summary import generate_newsletter_summary
 from backend.news.newsletter_rendering import render_newsletter
@@ -133,12 +134,14 @@ async def get_edition(sub,day):
             if saved:return saved
             collected=db.execute("SELECT 1 FROM subscription_collection_runs WHERE sample_id=? AND collection_date=? AND status='completed'",(sub['sample_id'],end.isoformat())).fetchone()
             if not collected:raise HTTPException(409,'전날 기사 수집이 아직 완료되지 않았습니다.')
+            types = preferences(db, sub['sample_id'])
             rows=[decode(r) for r in db.execute('''SELECT a.* FROM articles a JOIN subscripted_articles sa USING(article_id)
                 WHERE sa.sample_id=? AND a.published_at>=? AND a.published_at<=?
-                ORDER BY a.total_score DESC,a.published_at DESC,a.article_id''',(sub['sample_id'],start.isoformat(),end.isoformat()))]
+                ORDER BY a.published_at DESC,a.article_id''',(sub['sample_id'],start.isoformat(),end.isoformat()))]
         # Avoid silently issuing an incomplete edition while evaluation is still pending.
         if any(not evaluation_complete(a) for a in rows):raise HTTPException(409,'구독 기사 평가가 완료되지 않았습니다.')
-        candidates=[a for a in rows if a['total_score'] is not None and a['total_score']>=50][:5]
+        ranked = await rank_newsletter(sub['topic'], rows, types, 'subscription_article_scoring')
+        candidates = [a for a in ranked if a['total_score'] >= 50][:5]
         if not candidates:return None
         selected,request_id=await select_issues(sub['topic'],candidates)
         if not selected:return None
@@ -150,6 +153,10 @@ async def get_edition(sub,day):
             db.execute("SELECT pg_advisory_xact_lock(741902630)")
             saved=existing_edition(db,sub['sample_id'],start,end)
             if saved:return saved
+            if preferences(db, sub['sample_id']) != types:
+                raise HTTPException(409, '기사 선호 유형이 변경되었습니다. 다시 발행해 주세요.')
+            db.executemany('UPDATE subscripted_articles SET ranking_json=? WHERE sample_id=? AND article_id=?',
+                           [(json.dumps(a['ranking'], ensure_ascii=False), sub['sample_id'], a['article_id']) for a in ranked])
             stamp=now();nid=str(uuid.uuid4());ids=[]
             for rank,article in enumerate(selected,1):
                 iid=str(uuid.uuid4());ids.append(iid)
