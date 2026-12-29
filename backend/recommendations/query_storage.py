@@ -2,6 +2,7 @@
 import uuid
 from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, StringConstraints, field_validator
+from backend.core.limits import MAX_COLLECTION_QUERIES
 from backend.core.auth import database, now
 
 QueryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
@@ -9,7 +10,7 @@ QueryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 class QueryBatch(BaseModel):
     model_config = ConfigDict(extra='forbid')
     _request_id: str | None = PrivateAttr(default=None)
-    queries: list[QueryText] = Field(min_length=1, max_length=5)
+    queries: list[QueryText] = Field(min_length=1, max_length=MAX_COLLECTION_QUERIES)
 
     @field_validator('queries')
     @classmethod
@@ -24,7 +25,7 @@ class QueryPreview(BaseModel):
     query: QueryText
 
 QUERY_SCHEMA = {'type': 'array', 'items': {'type': 'string'}}
-QUERY_PROMPT = """
+QUERY_PROMPT = f"""
 Recommend search queries alongside the source domains in the queries array.
 Each query must be a concise, self-contained natural-language search phrase suitable for Exa semantic search, not a keyword tag.
 
@@ -32,7 +33,7 @@ Language and count policy:
 - Prioritize discovery of global technology developments, even when the user's topic is written in Korean.
 - Normally return five queries: four in English and exactly one in Korean.
 - For a narrow topic, return three or four queries: respectively two or three in English and exactly one in Korean.
-- English queries must always form the majority. Never omit the Korean query and never return more than five queries.
+- English queries must always form the majority. For broad topics, include additional distinct English queries up to {MAX_COLLECTION_QUERIES} queries in total. Always include exactly one Korean query.
 - Write the Korean query primarily in Korean; established English technical terms, acronyms, and product names may remain unchanged.
 - Write English queries naturally using terminology found in international technical publications.
 - The Korean query should retrieve Korean-language coverage of the same topic. It need not concern Korean companies or domestic applications.

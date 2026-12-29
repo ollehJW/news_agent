@@ -40,3 +40,22 @@ test('preserves received domains on error or unexpected disconnect', async t => 
     mock.mock.restore();
   }
 });
+
+test('accepts ten recommended queries and rejects eleven', async t => {
+  const queries = Array.from({length:10}, (_, i) => ({query: `topic ${i}`}));
+  t.mock.method(globalThis, 'fetch', async () => {
+    const body = new ReadableStream({start(controller) {
+      controller.enqueue(encode('queries', {queries}));
+      controller.enqueue(encode('done', {}));
+      controller.close();
+    }});
+    return new Response(body, {headers:{'content-type':'text/event-stream'}});
+  });
+  const batches = [];
+  const stream = () => streamRecommendedDomains('topic', undefined, () => {}, 'sample', undefined, rows => batches.push(rows));
+  await stream();
+  assert.deepEqual(batches, [queries]);
+  queries.push({query:'extra'});
+  await assert.rejects(stream(), /검색 쿼리/);
+  assert.equal(batches.length, 1);
+});

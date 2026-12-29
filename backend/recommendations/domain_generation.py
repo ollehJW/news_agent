@@ -7,6 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from backend.core.limits import MAX_COLLECTION_QUERIES
 from backend.recommendations.domains import Domain, SCHEMA, SYSTEM_PROMPT, normalize_host
 from backend.integrations.llm_client import InvalidLLMResponse, chat_completion, stream_chat_completion, CompletionText
 from backend.recommendations.query_storage import QueryBatch, QueryPreview, QUERY_SCHEMA
@@ -55,7 +56,7 @@ def completed_queries(text):
         except ValueError:
             break
         result.append(QueryPreview(query=value))
-        if len(result)>5:
+        if len(result) > MAX_COLLECTION_QUERIES:
             raise InvalidLLMResponse('Too many search queries')
         tail = tail[end:].lstrip()
         if not tail.startswith(','):

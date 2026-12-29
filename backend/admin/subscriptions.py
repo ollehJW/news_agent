@@ -5,6 +5,7 @@ import uuid
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from backend.core.limits import MAX_COLLECTION_QUERIES
 from backend.core.auth import admin_user, database, now
 from backend.subscriptions.members import MemberBody, members_info
 from backend.subscriptions.subscriptions import SettingsBody, settings_info, write_settings
@@ -109,7 +110,7 @@ def update_members(sid: str,body: MembersUpdate):
 
 class SourceConditions(BaseModel):
     model_config=ConfigDict(extra='forbid')
-    queries: list[str]=Field(min_length=1,max_length=5)
+    queries: list[str]=Field(min_length=1,max_length=MAX_COLLECTION_QUERIES)
     domains: list[str]=Field(default_factory=list,max_length=100)
     search_all_domains: StrictBool=False
 

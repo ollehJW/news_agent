@@ -16,6 +16,10 @@
 운영 원격 DB는 인증서 설정에 맞춰 `sslmode: verify-full`을 사용하세요.
 설정 변경 후 backend를 재시작합니다. SQLite로 자동 대체하지 않으며 DB 연결 실패 시 오류를 반환합니다.
 
+## 수집 쿼리 한도 변경
+
+기존 DB 또는 순번 상한이 5인 SQLite에서 이관한 DB는 서비스 배포 전에 `backend/migrations/expand_collection_queries.sql`을 실행합니다. 기존 쿼리와 순번을 유지하면서 샘플당 최대 10개까지 저장할 수 있습니다.
+
 ## 최초 이관
 
 1. 플랫폼 계정을 먼저 준비합니다. 원본 계정의 사번과 user_id가 platform과 일치해야 합니다.

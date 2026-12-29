@@ -7,6 +7,7 @@ from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from zoneinfo import ZoneInfo
 import httpx
 from fastapi import HTTPException
+from backend.core.limits import MAX_COLLECTION_QUERIES
 from backend.news.article_images import article_image_url
 from backend.integrations.exa_usage import record_results
 
@@ -49,7 +50,8 @@ def normalize_results(results,domains,start,end,*,search_all_domains=False):
 
 async def search_articles(queries,domains,start,end,on_progress,*,search_all_domains=False):
     if not search_all_domains and not domains:raise HTTPException(400,'수집할 도메인 또는 전체 도메인 검색을 선택해 주세요.')
-    if not 1<=len(queries)<=5:raise HTTPException(400,'검색 쿼리는 1~5개로 설정해 주세요.')
+    if not 1 <= len(queries) <= MAX_COLLECTION_QUERIES:
+        raise HTTPException(400, f'검색 쿼리는 1~{MAX_COLLECTION_QUERIES}개로 설정해 주세요.')
     key=os.getenv('EXA_API_KEY','').strip()
     if not key:raise HTTPException(503,'Exa API 키가 설정되지 않았습니다.')
     tls=ssl.create_default_context(cafile=os.getenv('EXA_CA_BUNDLE') or None)

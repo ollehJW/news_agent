@@ -1,5 +1,5 @@
 import { serviceUrl } from './serviceUrl.js';
-import { normalizeDomain } from './lib.js';
+import { MAX_COLLECTION_QUERIES, normalizeDomain } from './lib.js';
 
 function parseDomain(domain) {
   if (!domain || !['host', 'name', 'kind', 'desc', 'reason', 'relevance'].every(key => typeof domain[key] === 'string' && domain[key].trim())) {
@@ -36,7 +36,7 @@ export async function streamRecommendedDomains(topic, signal, onDomain, sampleId
       onQuery(data); return;
     }
     if (type === 'queries') {
-      if(!Array.isArray(data.queries)||data.queries.length>5||data.queries.some(q=>typeof q.query !== 'string'))throw new Error('검색 쿼리 형식이 올바르지 않습니다.');
+      if(!Array.isArray(data.queries)||data.queries.length>MAX_COLLECTION_QUERIES||data.queries.some(q=>typeof q.query !== 'string'))throw new Error('검색 쿼리 형식이 올바르지 않습니다.');
       onQueries(data.queries); return;
     }
     if (type === 'domain') {

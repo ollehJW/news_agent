@@ -14,6 +14,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 
+from backend.core.limits import MAX_COLLECTION_QUERIES
 from backend.core.auth import database, now
 from backend.core.error_storage import tracked_member_user as member_user, ErrorRoute
 from backend.recommendations.domains import Topic, normalize_host
@@ -144,7 +145,7 @@ class SourceInput(BaseModel):
 class SourcesBody(BaseModel):
     search_all_domains: bool | None = None
     domains: list[SourceInput] = Field(max_length=20)
-    queries: list[QueryInput] | None = Field(default=None,max_length=5)
+    queries: list[QueryInput] | None = Field(default=None,max_length=MAX_COLLECTION_QUERIES)
 
 
 @router.put('/samples/{sample_id}/sources')

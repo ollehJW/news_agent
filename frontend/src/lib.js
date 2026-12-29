@@ -1,3 +1,5 @@
+export const MAX_COLLECTION_QUERIES = 10;
+
 export function normalizeDomain(value) {
   const raw = value.trim();
   if (!raw || /\s/.test(raw)) throw new Error('올바른 도메인을 입력해 주세요. 예: engineering.example.com');

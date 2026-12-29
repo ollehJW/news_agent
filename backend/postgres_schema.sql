@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS "sample_queries" (
  sample_id TEXT NOT NULL,
  request_id TEXT,
  query TEXT NOT NULL CHECK(length(trim(query)) BETWEEN 1 AND 400),
- position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 5),
+ position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 10),
  created_at TEXT NOT NULL,
  UNIQUE(sample_id,position), UNIQUE(sample_id,query)
 );
