@@ -16,6 +16,24 @@ class CategoryTests(unittest.IsolatedAsyncioTestCase):
         self.fit = dict(article_id='story', relevance=90, practicality=80,
                         article_types=['launch', 'adoption'], reason='근거')
 
+    def test_release_and_field_trial_criteria_reach_both_prompts(self):
+        from backend.news.news_scoring import SCORE_PROMPT
+        for prompt in (SCORE_PROMPT, ranking.PROFILE_PROMPT, ranking.FIT_PROMPT):
+            self.assertIn(ranking.CATEGORY_RULES, prompt)
+            self.assertIn('NEW AI MODEL', prompt)
+            self.assertIn('downloadable open weights', prompt)
+            for key in ranking.CATEGORIES:
+                self.assertIn(key + ' (', prompt)
+        self.assertFalse(ranking.eligible({'version': 3, 'preferred': False}))
+        self.assertTrue(ranking.eligible({'version': 2, 'preferred': False}))
+
+    def test_model_release_can_be_research_without_matching_a_proposal(self):
+        released = dict(self.fit, article_types=['launch', 'research'])
+        proposal = dict(self.fit, article_types=['research'])
+        for chosen in (['launch'], ['research']):
+            self.assertTrue(ranking.eligible(ranking.rank_article(self.article, released, chosen)))
+        self.assertFalse(ranking.eligible(ranking.rank_article(self.article, proposal, ['launch', 'innovation'])))
+
     def test_multi_label_union_does_not_change_score(self):
         for types, expected in [([], True), (['adoption'], True), (['launch','policy'], True),
                                 (['research','innovation'], False), (['market','policy'], False)]:

@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.admin import news
-from backend.news import score_storage
+from backend.news import ranking, score_storage
 
 
 class PersonalizedScoreTests(unittest.IsolatedAsyncioTestCase):
@@ -51,7 +51,7 @@ class PersonalizedScoreTests(unittest.IsolatedAsyncioTestCase):
         self.check_views('one', 74)
 
         async def rate(topic, rows, types, operation, *, context):
-            rows[0].update(total_score=0, ranking={'score': 0, 'version': 3, 'article_types': ['research'], 'preferred': True})
+            rows[0].update(total_score=0, ranking={'score': 0, 'version': ranking.RANKING_VERSION, 'article_types': ['research'], 'preferred': True})
             return rows
 
         with patch.object(score_storage, 'rank_newsletter', side_effect=rate) as model:

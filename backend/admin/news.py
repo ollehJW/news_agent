@@ -1,6 +1,6 @@
 """Paginated, administrator-only access to the global collected article store."""
 import json
-from backend.news.ranking import RANKING_VERSION
+from backend.news.ranking import has_category_filter
 from fastapi import APIRouter,Depends,HTTPException,Query
 from backend.core.auth import admin_user,database
 
@@ -32,7 +32,7 @@ def news_source(subscription_id):
 
 def show_categories(item):
     ranking = json.loads(item.pop('rating') or '{}')
-    if ranking.get('version') == RANKING_VERSION:
+    if has_category_filter(ranking):
         item['article_types'] = ranking['article_types']
         item['category_match'] = ranking['preferred']
     return item
