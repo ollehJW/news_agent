@@ -12,12 +12,12 @@ from email.message import EmailMessage
 from email.utils import formataddr, make_msgid, formatdate
 from typing import Literal
 from dotenv import dotenv_values
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, model_validator, ConfigDict
 from backend.mail.email_html import email_html
 from backend.mail.inline_images import prepare_inline_images
 from backend.core.paths import PROJECT_DIR
-from backend.core.auth import database, now
+from backend.core.auth import database, now, user_directory
 from backend.core.error_storage import ErrorRoute, tracked_member_user
 
 router=APIRouter(prefix='/api/newsletter-email',route_class=ErrorRoute)
@@ -123,6 +123,12 @@ def deliver(sender,password,recipients,title,html,*,prepared=None,raw_html=False
         if smtp:
             try:smtp.close()
             except OSError:pass
+
+
+@router.get('/directory')
+def mail_directory(response: Response, user=Depends(tracked_member_user)):
+    # Direct mail uses the active account directory, including administrators.
+    return user_directory(response, user)
 
 
 @router.post('')

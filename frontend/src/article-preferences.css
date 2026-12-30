@@ -1,11 +1,48 @@
-.article-preferences {margin:20px 0;min-width:0}
+.article-preferences {container-type:inline-size;min-width:0;margin:20px 0}
+.setup-main > .panel:has(> .article-preferences) {margin-top:20px;padding:24px}
+.setup-main > .panel > .article-preferences {margin:0}
 .article-pref-title {font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px;color:#182942}
-.article-pref-title small {font-size:12px;font-weight:500;color:#596c85}
-.article-preferences p,.article-rationale {margin:6px 0 12px;font-size:13px;color:#4b6079;line-height:1.6;word-break:keep-all}
-.article-pref-options {display:flex;gap:8px;flex-wrap:wrap}
-.article-pref-options button {display:inline-flex;align-items:center;gap:5px;border-radius:20px;border:1px solid #cad5e2;background:white;color:#394f6c;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
-.article-pref-options button[aria-pressed=true] {background:#edf4ff;color:#184ca3;border-color:#779fe5;font-weight:650}
+.article-pref-title small {font-size:12px;font-weight:500;color:#465f80;background:#eef3fa;padding:2px 8px;border-radius:6px}
+.article-preferences p,.article-rationale {margin:6px 0 14px;font-size:13px;color:#4b6079;line-height:1.6;word-break:keep-all}
+.article-pref-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.article-pref-options button {display:flex;align-items:center;gap:9px;min-width:0;min-height:46px;border-radius:9px;border:1px solid #cad5e2;background:white;color:#394f6c;padding:10px 13px;font:inherit;font-size:14px;text-align:left;word-break:keep-all;white-space:normal;cursor:pointer}
+.article-pref-options button svg {flex:none;width:20px;height:20px;padding:2px;border:1px solid #d0dbe8;border-radius:50%;color:#63809f}
+.article-pref-options button[aria-pressed=true] {background:#eff5ff;color:#1c4f99;border-color:#779fe5;font-weight:600}
+.article-pref-options button[aria-pressed=true] svg {background:#2b5da0;color:white;border-color:#2b5da0}
 .article-pref-options button:hover:not(:disabled) {border-color:#2862ba}
 .article-pref-options button:disabled {cursor:default;opacity:.7}
 .article-pref-options button:focus-visible {outline:2px solid #235ac0;outline-offset:2px}
 .article-rationale strong {display:block;color:#194e9d;margin-bottom:4px}
+@container (max-width:630px) {
+  .article-pref-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:408px) {
+  .article-pref-options {grid-template-columns:minmax(0,1fr);gap:7px}
+}
+@media (max-width:1119px) {
+  body:has(.studio-grid .setup-main) {min-width:0}
+  .app-shell:has(.setup-main) .studio-grid {grid-template-columns:minmax(0,1fr)}
+  .app-shell:has(.setup-main) .right-column {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-shell:has(.setup-main) .stepper {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .app-shell:has(.setup-main) .step-line {display:none}
+}
+@media (max-width:860px) {
+  .app-shell:has(.setup-main) {grid-template-columns:minmax(0,1fr)}
+  .app-shell:has(.setup-main) .sidebar {position:static;height:auto;padding:12px;gap:10px}
+  .app-shell:has(.setup-main) .brand {padding:0 4px}
+  .app-shell:has(.setup-main) .workspace-label {display:none}
+  .app-shell:has(.setup-main) .sidebar nav {display:flex;flex-wrap:wrap;gap:6px}
+  .app-shell:has(.setup-main) .sidebar nav button {width:auto;flex:1 1 auto;margin:0;padding:7px 9px;justify-content:center}
+  .app-shell:has(.setup-main) .sidebar nav button svg:last-child {display:none}
+  .app-shell:has(.setup-main) main {padding:20px 14px}
+  .app-shell:has(.setup-main) .topbar {height:auto;min-height:56px;flex-wrap:wrap;padding:10px 14px;gap:8px}
+}
+@media (max-width:640px) {
+  .app-shell:has(.setup-main) .stepper {padding:14px;column-gap:8px}
+  .app-shell:has(.setup-main) .step {white-space:normal;gap:6px;word-break:keep-all}
+  .app-shell:has(.setup-main) .step b {font-size:12px}
+  .app-shell:has(.setup-main) .right-column,.setup-main .collection-settings-grid {grid-template-columns:minmax(0,1fr)}
+  .setup-main > .panel:has(> .article-preferences),.setup-main > .panel {padding:16px}
+  .setup-main .topic-bottom-row {flex-wrap:wrap}
+  .setup-main .custom-domain input {min-width:0}
+}

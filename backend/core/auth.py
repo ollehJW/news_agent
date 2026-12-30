@@ -53,11 +53,14 @@ def init_db():
     initialize()
 
 
-USER_QUERY = '''SELECT u.*, COALESCE(t.name,'') AS team_name, COALESCE(r.name,'') AS role_name,
-                       COALESCE(o.name,'') AS organization
-                FROM users u LEFT JOIN teams t ON t.team_id=u.team_id
-                LEFT JOIN roles r ON r.role_id=u.role_id
-                LEFT JOIN platform.orgs o ON o.org_id=u.org_id'''
+PROFILE_FIELDS = '''coalesce(t.dept_name, u.legacy_team_name, '') AS team_name,
+                    coalesce(nullif(trim(h.ex_pos_name), ''), u.fallback_position, u.role_id, '') AS role_name,
+                    coalesce(t.org_dept_name, u.fallback_organization, u.org_id, '') AS organization'''
+PROFILE_JOINS = '''FROM users u
+                   LEFT JOIN wia_platform.departments_org t ON t.dept_id=u.team_id
+                   LEFT JOIN platform.accounts a ON a.user_id=u.user_id
+                   LEFT JOIN wia_platform.users_info h ON h.emp_no=a.hr_emp_no'''
+USER_QUERY = f'SELECT u.*, {PROFILE_FIELDS} {PROFILE_JOINS}'
 
 
 def missing_profile_fields(user):
@@ -198,10 +201,8 @@ def user_directory(response: Response, user=Depends(member_user)):
     response.headers['Cache-Control'] = 'no-store'
     ranks = ['대표이사','전무','상무','실장','팀장','책임매니저','책임연구원','매니저','연구원','사원']
     with database() as db:
-        rows = [dict(row) for row in db.execute("""SELECT u.user_id,u.employee_id,u.full_name,u.email,
-            t.name AS team_name,r.name AS role_name FROM users u
-            LEFT JOIN teams t ON t.team_id=u.team_id LEFT JOIN roles r ON r.role_id=u.role_id
-            WHERE u.is_active=TRUE""")]
+        rows = [dict(row) for row in db.execute(f'''SELECT u.user_id,u.employee_id,u.full_name,u.email,
+            {PROFILE_FIELDS} {PROFILE_JOINS} WHERE u.is_active=TRUE''')]
     return sorted(rows,key=lambda row: (row['team_name'] or '',
         ranks.index(row['role_name']) if row['role_name'] in ranks else len(ranks),
         row['full_name'],row['employee_id']))
