@@ -32,8 +32,17 @@ def news_source(subscription_id):
 
 def show_categories(item):
     ranking = json.loads(item.pop('rating') or '{}')
-    if has_category_filter(ranking):
+    primary = item.pop('article_type')
+    latest = item.pop('ranked_types')
+    if ranking.get('article_types'):
         item['article_types'] = ranking['article_types']
+    elif ranking.get('article_type'):
+        item['article_types'] = [ranking['article_type']]
+    elif latest:
+        item['article_types'] = json.loads(latest)
+    else:
+        item['article_types'] = [primary] if primary else []
+    if has_category_filter(ranking):
         item['category_match'] = ranking['preferred']
     return item
 
@@ -52,7 +61,7 @@ def list_news(page: int=Query(1,ge=1), subscription_id: str | None=None):
                      name, owner_name, s.subscription_id''')]
         total = db.execute('SELECT count(*) ' + source, args).fetchone()[0]
         items = [show_categories(dict(r)) for r in db.execute(f'''
-            SELECT a.article_id,a.title,a.newsletter_title,a.published_at,{score} AS total_score,{personalized} AS personalized,a.url,
+            SELECT a.article_id,a.title,a.newsletter_title,a.published_at,{score} AS total_score,{personalized} AS personalized,a.url,a.article_type,a.ranked_types,
                    {"sa.rating" if subscription_id is not None else "NULL"} AS rating,
                    {collected} AS collected_at
             {source} ORDER BY {collected} DESC,a.article_id DESC LIMIT ? OFFSET ?''',
@@ -65,7 +74,7 @@ def list_news(page: int=Query(1,ge=1), subscription_id: str | None=None):
 def preview_news(article_id: str, subscription_id: str | None=None):
     source, _, score, personalized, args = news_source(subscription_id)
     with database() as db:
-        row=db.execute(f'''SELECT a.article_id,a.title,a.newsletter_title,a.published_at,{score} AS total_score,{personalized} AS personalized,a.url,
+        row=db.execute(f'''SELECT a.article_id,a.title,a.newsletter_title,a.published_at,{score} AS total_score,{personalized} AS personalized,a.url,a.article_type,a.ranked_types,
                    {"sa.rating" if subscription_id is not None else "NULL"} AS rating,
             a.summary,a.content,a.image_url,a.technical_score,a.organization_score,a.impact_score,d.host
             {source} LEFT JOIN domains d USING(domain_id) WHERE a.article_id=?''',(*args, article_id)).fetchone()

@@ -17,7 +17,7 @@ class PersonalizedScoreTests(unittest.IsolatedAsyncioTestCase):
         db.executescript("""
             CREATE TABLE articles(article_id, title, newsletter_title, published_at, total_score,
                 url, collected_at, ranked_at, summary, content, image_url, technical_score,
-                organization_score, impact_score, domain_id);
+                organization_score, impact_score, domain_id, article_type, ranked_types);
             INSERT INTO articles(article_id,total_score,url) VALUES('a',69,'https://example.org');
             CREATE TABLE sample_articles(sample_id,article_id,total_score,ranking_json);
             INSERT INTO sample_articles VALUES('s1','a',74,NULL),('s2','a',82,NULL);
@@ -46,6 +46,16 @@ class PersonalizedScoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['items'][0]['total_score'], score)
         self.assertEqual(news.preview_news('a', subscription)['total_score'], score)
 
+    def test_global_labels_and_scoped_overrides(self):
+        self.db.execute("UPDATE articles SET article_type='research'")
+        self.assertEqual(news.list_news(page=1)['items'][0]['article_types'], ['research'])
+        self.db.execute("UPDATE articles SET ranked_types=?", ('["launch","adoption"]',))
+        self.db.execute("UPDATE sample_articles SET ranking_json=? WHERE sample_id='s2'",
+                        ('{"article_type":"innovation"}',))
+        self.assertEqual(news.list_news(page=1)['items'][0]['article_types'], ['launch', 'adoption'])
+        self.assertEqual(news.preview_news('a', 'two')['article_types'], ['innovation'])
+        self.assertEqual(news.list_news(1,'two')['items'][0]['article_types'], ['innovation'])
+
     async def test_scoped_scores_and_scheduled_reuse_below_cutoff(self):
         self.check_views(None, 69)
         self.check_views('one', 74)
@@ -62,6 +72,7 @@ class PersonalizedScoreTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(ranked[0]['total_score'], 0)
             model.assert_awaited_once()
         self.check_views(None, 0)
+        self.assertEqual(news.list_news(page=1)['items'][0]['article_types'], ['research'])
         self.check_views('one', 0)
         self.assertEqual(news.preview_news('a', 'one')['article_types'], ['research'])
         self.check_views('two', 82)

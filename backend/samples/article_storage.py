@@ -8,6 +8,6 @@ def copy_sample_articles(db,source_id,target_id):
     issue_ids={}
     for row in db.execute('SELECT * FROM sample_issues WHERE sample_id=? ORDER BY rank',(source_id,)).fetchall():
         iid=str(uuid.uuid4());issue_ids[row['issue_id']]=iid
-        db.execute('INSERT INTO sample_issues (issue_id,sample_id,article_id,request_id,rank,created_at) VALUES (?,?,?,?,?,?)',
-                   (iid,target_id,row['article_id'],row['request_id'],row['rank'],row['created_at']))
+        db.execute('INSERT INTO sample_issues (issue_id,sample_id,article_id,archived_article_id,request_id,rank,created_at) VALUES (?,?,?,?,?,?,?)',
+                   (iid,target_id,row['article_id'],row['archived_article_id'],row['request_id'],row['rank'],row['created_at']))
     return article_ids,issue_ids

@@ -11,8 +11,8 @@ def save_latest_scores(db, ranked):
     # Called under the same transaction lock as the newsletter links.
     if ranked:
         stamp = now()
-        db.executemany('UPDATE articles SET total_score=?,ranked_at=? WHERE article_id=?',
-                       [(a['ranking']['score'], stamp, a['article_id']) for a in ranked])
+        db.executemany('UPDATE articles SET total_score=?,ranked_at=?,ranked_types=? WHERE article_id=?',
+                       [(a['ranking']['score'], stamp, json.dumps(a['ranking']['article_types']), a['article_id']) for a in ranked])
 
 
 async def subscription_ranking(sample_id, topic, types, articles, *, context):

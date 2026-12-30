@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS "sample_articles" (
 CREATE TABLE IF NOT EXISTS "sample_issues" (
  issue_id TEXT PRIMARY KEY,
  sample_id TEXT NOT NULL,
- article_id TEXT NOT NULL,
+ article_id TEXT, archived_article_id TEXT CHECK ((article_id IS NULL) <> (archived_article_id IS NULL)),
  request_id TEXT,
  rank INTEGER NOT NULL CHECK(rank>0), created_at TEXT NOT NULL,
  UNIQUE(sample_id,article_id), UNIQUE(sample_id,rank));
@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS "sample_newsletters" (
  last_issued_newsletter_id TEXT
 , total_summary TEXT, request_id TEXT, search_all_domains INTEGER NOT NULL DEFAULT 0 CHECK(search_all_domains IN (0,1)));
 CREATE TABLE IF NOT EXISTS "articles" (
- article_type TEXT, maturity_score INTEGER CHECK(maturity_score BETWEEN 0 AND 100),
+ article_type TEXT, ranked_types TEXT, maturity_score INTEGER CHECK(maturity_score BETWEEN 0 AND 100),
  article_id TEXT PRIMARY KEY,
  domain_id TEXT,
  url TEXT NOT NULL UNIQUE CHECK(length(trim(url))>0), title TEXT NOT NULL,
@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS "subscripted_articles" (
 CREATE TABLE IF NOT EXISTS "subscripted_issues" (
             issue_id TEXT PRIMARY KEY,
             subscription_id TEXT NOT NULL,
-            article_id TEXT NOT NULL,
+            article_id TEXT, archived_article_id TEXT CHECK ((article_id IS NULL) <> (archived_article_id IS NULL)),
             request_id TEXT,
             summary TEXT,rank INTEGER NOT NULL CHECK(rank>0),created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS "subscription_members" (

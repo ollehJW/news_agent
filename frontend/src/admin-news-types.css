@@ -1,0 +1,8 @@
+.admin-news-types{display:flex;flex-wrap:wrap;gap:4px;min-width:72px;max-width:146px;white-space:normal}
+.admin-news-types span{padding:3px 7px;border-radius:5px;font-size:11px;line-height:1.45;font-weight:600;white-space:nowrap;color:#3b5376;background:#edf1f7}
+.admin-news-types [data-type="adoption"]{color:#10644a;background:#ddf5ea}
+.admin-news-types [data-type="launch"]{color:#244fa0;background:#e6efff}
+.admin-news-types [data-type="innovation"]{color:#00647a;background:#dcf4f8}
+.admin-news-types [data-type="market"]{color:#895006;background:#fff0d6}
+.admin-news-types [data-type="research"]{color:#653ca4;background:#f1eafe}
+.admin-news-types [data-type="policy"]{color:#86405d;background:#fae8f0}
