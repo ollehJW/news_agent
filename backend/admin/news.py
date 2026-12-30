@@ -7,19 +7,17 @@ PAGE_SIZE=20
 
 
 @router.get('')
-def list_news(page: int=Query(1,ge=1), subscription_id: str | None=None, include_initial: bool=True):
+def list_news(page: int=Query(1,ge=1), subscription_id: str | None=None):
     # Scheduled collections are shared by subscriptions linked to the same sample.
     source = 'FROM articles a'
     collected = 'a.collected_at'
     args = ()
     if subscription_id is not None:
         # One row per sample/article even if it appeared in both collections.
-        initial = '''UNION ALL SELECT sample_id, article_id, NULL AS collected_at
-                     FROM sample_articles''' if include_initial else ''
-        source = f'''FROM (
+        source = '''FROM (
                 SELECT sample_id, article_id, max(collected_at) AS collected_at
                 FROM (SELECT sample_id, article_id, collected_at FROM subscripted_articles
-                      {initial}) collected_articles
+                      UNION ALL SELECT sample_id, article_id, NULL FROM sample_articles) collected_articles
                 WHERE sample_id=(SELECT sample_id FROM subscriptions WHERE subscription_id=?)
                 GROUP BY sample_id, article_id
             ) sa

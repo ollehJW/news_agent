@@ -6,6 +6,11 @@ const title=r=>r.newsletter_title||r.title;
 const score=n=>n==null?'평가 대기':`${Number(n).toLocaleString('ko-KR',{maximumFractionDigits:1})}점`;
 const day=s=>s?s.slice(0,10):'—';
 function safeUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:null;}catch{return null;}}
+function ArticleDomain({url}){
+ const href=safeUrl(url);
+ const host=href?new URL(href).hostname:'—';
+ return <span className="admin-news-domain" title={host}>{host}</span>;
+}
 function Reference({url}){const href=safeUrl(url);return href?<a className="admin-news-reference" href={href} target="_blank" rel="noopener noreferrer">Reference<ExternalLink size={14}/></a>:<span>—</span>;}
 function Preview({id,onClose}){
  const ref=useRef(null);const [data,setData]=useState(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
@@ -16,15 +21,11 @@ function Preview({id,onClose}){
 export default function AdminNews(){
  const [page,setPage]=useState(1),[data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[revision,setRevision]=useState(0),[preview,setPreview]=useState(null);
  const [subscription,setSubscription]=useState('');
- const [includeInitial,setIncludeInitial]=useState(true);
  const [options,setOptions]=useState([]);
  useEffect(()=>{
    const c=new AbortController();
    const params=new URLSearchParams({page:String(page)});
-   if(subscription){
-     params.set('subscription_id',subscription);
-     params.set('include_initial',String(includeInitial));
-   }
+   if(subscription) params.set('subscription_id',subscription);
    setLoading(true);
    setData(null);
    setError('');
@@ -38,7 +39,7 @@ export default function AdminNews(){
      if(!c.signal.aborted) setLoading(false);
    });
    return ()=>c.abort();
- },[page,subscription,includeInitial,revision]);
+ },[page,subscription,revision]);
  const choices=[{value:'',label:'전체 구독'},...options.map(o=>({
    value:o.subscription_id,
    label:o.name+(o.status==='paused'?' (일시정지)':o.status==='cancelled'?' (해지)':''),
@@ -50,11 +51,6 @@ export default function AdminNews(){
  const filter=<div className="admin-news-filter">
    <AdminSelect label="구독" value={subscription} options={choices}
      onChange={id=>{setSubscription(id);setPage(1);}}/>
-   {subscription&&<label>
-     <input type="checkbox" checked={includeInitial}
-       onChange={e=>{setIncludeInitial(e.target.checked);setPage(1);}}/>
-     초기 수집 포함
-   </label>}
  </div>;
- return <main className="admin-page"><div className="page-heading"><div><div className="eyebrow">COLLECTED NEWS</div><h1>뉴스 관리</h1><p>기사 공통 점수입니다. 뉴스레터에서는 주제와 선호 유형에 따라 순위가 달라집니다.</p></div><button className="button" disabled={loading} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={16}/>새로고침</button></div><section className="admin-panel admin-news-panel"><div className="admin-panel-title"><h2>수집된 뉴스 <span className="count">{data?.total?.toLocaleString('ko-KR')||0}</span></h2>{filter}<small>수집 최신순 · 페이지당 20개</small></div>{error?<p className="auth-error" role="alert">{error}</p>:loading?<div className="empty" role="status"><Loader2 className="spin"/>뉴스를 불러오는 중입니다.</div>:<div className="admin-table-scroll admin-news-table"><table><thead><tr><th scope="col">뉴스 제목</th><th scope="col">발행일</th><th scope="col">공통 점수</th><th scope="col">미리보기</th><th scope="col">Reference</th></tr></thead><tbody>{data?.items.map(r=><tr key={r.article_id}><td><strong>{title(r)}</strong></td><td><time>{day(r.published_at)}</time></td><td><span className={`admin-news-score ${r.total_score==null?'pending':''}`}>{score(r.total_score)}</span></td><td><button className="icon-button" title="뉴스 미리보기" aria-label={`${title(r)} 미리보기`} onClick={()=>setPreview(r.article_id)}><Search size={18}/></button></td><td><Reference url={r.url}/></td></tr>)}</tbody></table>{!data?.items.length&&<div className="empty"><Newspaper size={30}/>{!subscription?'수집된 뉴스가 없습니다.':includeInitial?'선택한 구독에서 수집된 뉴스가 없습니다.':'아직 정기 수집된 뉴스가 없습니다.'}</div>}</div>}<div className="admin-pagination"><span>{data?.total?`${(page-1)*20+1}–${Math.min(page*20,data.total)} / ${data.total.toLocaleString('ko-KR')}건`:'0건'} · {page} 페이지</span><button className="button" disabled={loading||page===1} onClick={()=>setPage(p=>p-1)}>이전</button><button className="button" disabled={loading||!!error||!data?.has_next} onClick={()=>setPage(p=>p+1)}>다음</button></div></section>{preview&&<Preview id={preview} onClose={()=>setPreview(null)}/>}</main>;
+ return <main className="admin-page"><div className="page-heading"><div><div className="eyebrow">COLLECTED NEWS</div><h1>뉴스 관리</h1><p>기사 공통 점수입니다. 뉴스레터에서는 주제와 선호 유형에 따라 순위가 달라집니다.</p></div><button className="button" disabled={loading} onClick={()=>setRevision(v=>v+1)}><RefreshCw size={16}/>새로고침</button></div><section className="admin-panel admin-news-panel"><div className="admin-panel-title"><h2>수집된 뉴스 <span className="count">{data?.total?.toLocaleString('ko-KR')||0}</span></h2>{filter}<small>수집 최신순 · 페이지당 20개</small></div>{error?<p className="auth-error" role="alert">{error}</p>:loading?<div className="empty" role="status"><Loader2 className="spin"/>뉴스를 불러오는 중입니다.</div>:<div className="admin-table-scroll admin-news-table"><table><thead><tr><th scope="col">뉴스 제목</th><th scope="col">발행일</th><th scope="col">도메인</th><th scope="col">공통 점수</th><th scope="col">미리보기</th><th scope="col">Reference</th></tr></thead><tbody>{data?.items.map(r=><tr key={r.article_id}><td><strong>{title(r)}</strong></td><td><time>{day(r.published_at)}</time></td><td><ArticleDomain url={r.url}/></td><td><span className={`admin-news-score ${r.total_score==null?'pending':''}`}>{score(r.total_score)}</span></td><td><button className="icon-button" title="뉴스 미리보기" aria-label={`${title(r)} 미리보기`} onClick={()=>setPreview(r.article_id)}><Search size={18}/></button></td><td><Reference url={r.url}/></td></tr>)}</tbody></table>{!data?.items.length&&<div className="empty"><Newspaper size={30}/>{!subscription?'수집된 뉴스가 없습니다.':'선택한 구독에서 수집된 뉴스가 없습니다.'}</div>}</div>}<div className="admin-pagination"><span>{data?.total?`${(page-1)*20+1}–${Math.min(page*20,data.total)} / ${data.total.toLocaleString('ko-KR')}건`:'0건'} · {page} 페이지</span><button className="button" disabled={loading||page===1} onClick={()=>setPage(p=>p-1)}>이전</button><button className="button" disabled={loading||!!error||!data?.has_next} onClick={()=>setPage(p=>p+1)}>다음</button></div></section>{preview&&<Preview id={preview} onClose={()=>setPreview(null)}/>}</main>;
 }

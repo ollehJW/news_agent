@@ -32,6 +32,6 @@ class AdminNewsTest(unittest.TestCase):
             self.assertTrue(first['has_next'])
             self.assertEqual(first['items'][0]['article_id'], 'x')
             self.assertEqual(news.list_news(2, 'a')['items'][0]['article_id'], 'y')
-            self.assertEqual(news.list_news(1, 'a', False)['total'], 1)
+            self.assertFalse(news.list_news(2, 'a')['has_next'])
             self.assertEqual(news.list_news(1, 'b')['items'][0]['article_id'], 'z')
             self.assertEqual(news.list_news(1, 'unknown')['items'], [])
