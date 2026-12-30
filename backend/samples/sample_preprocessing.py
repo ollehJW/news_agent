@@ -14,7 +14,7 @@ Reject navigation pages, generic catalogs, evergreen tutorials without news, ina
 Among articles covering the SAME underlying event or substantially the same content, keep exactly one representative. Detect syndicated copies, translations, rewrites and coverage from different domains across ALL candidates.
 Prefer primary evidence, concrete technical detail and complete coverage. Prefer the original announcement over a thin repost when equally informative. A later republication date does not make an old event new.
 Do not merge distinct milestones, releases, results or findings merely because they involve the same company, product or technology. When duplication is uncertain, retain the independently informative articles.
-Do not rank by importance or limit the result to five; subsequent scoring handles ranking. Return all relevant, nonredundant representatives, or an empty array if none qualify.
+Do not rank by importance or impose an article quota; subsequent scoring handles ranking. Return all relevant, nonredundant representatives, or an empty array if none qualify.
 Return ONLY the JSON object with keep_indices, a unique ascending list of supplied integer indices. Never output IDs, titles, summaries, reasons, scores, duplicate groups, rejected indices, or explanatory text. Do not invent indices or facts.'''
 
 async def preprocess_articles(topic,articles,on_progress):

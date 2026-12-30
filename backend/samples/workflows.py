@@ -14,7 +14,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 
-from backend.core.limits import MAX_COLLECTION_QUERIES
+from backend.core.limits import MAX_COLLECTION_QUERIES, MAX_NEWSLETTER_ARTICLES
 from backend.core.auth import database, now
 from backend.core.error_storage import tracked_member_user as member_user, ErrorRoute
 from backend.recommendations.domains import Topic, normalize_host
@@ -105,7 +105,7 @@ def issue_rows(db, sample_id):
              'articleType': r['ranking'].get('article_type'), 'preferred': r['ranking'].get('preferred'),
              'reason': r['ranking'].get('reason'),
              'score': r['total_score'], 'duplicates': 0, 'selected': r['issue_id'] is not None,
-             'rank':r['selected_rank'], 'default_selected': index<5} for index,r in enumerate(rows)]
+             'rank':r['selected_rank'], 'default_selected': index < MAX_NEWSLETTER_ARTICLES} for index,r in enumerate(rows)]
 
 
 class SampleBody(BaseModel):
@@ -222,7 +222,7 @@ def set_period(sample_id: str, body: PeriodBody, user=Depends(member_user)):
 
 
 class SelectionBody(BaseModel):
-    article_ids: list[str] = Field(max_length=100)
+    article_ids: list[str] = Field(max_length=MAX_NEWSLETTER_ARTICLES)
 
 
 @router.put('/samples/{sample_id}/selection')
@@ -284,6 +284,8 @@ async def make_newsletter(sample_id: str, user=Depends(member_user)):
         if sample['status']=='completed' and sample.get('total_summary') and 1<=len(sample['total_summary'].splitlines())<=3 and all(len(line.removeprefix('- '))<=90 for line in sample['total_summary'].splitlines()):
             return newsletter_dict(db,sample)
     if not issues:raise HTTPException(400,'뉴스레터에 포함할 이슈를 선택해 주세요.')
+    if len(issues) > MAX_NEWSLETTER_ARTICLES:
+        raise HTTPException(400, f'뉴스레터에 포함할 기사는 최대 {MAX_NEWSLETTER_ARTICLES}개까지 선택할 수 있습니다.')
     if sample_id in _summary_active:raise HTTPException(409,'이번 호 핵심 요약을 생성하고 있습니다.')
     _summary_active.add(sample_id)
     token=sample_context.set(sample_id)

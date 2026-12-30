@@ -1,3 +1,4 @@
+export const MAX_NEWSLETTER_ARTICLES = 7;
 export const MAX_COLLECTION_QUERIES = 10;
 export const weights = [['주제 적합성',30],['산업 활용성',25],['기술 성숙도',20],['기술 혁신성',15],['산업 파급력',10]];
 
@@ -29,5 +30,5 @@ export function collectDemo(topic, domains, dates) {
 export function rankAllNews(items) {
   return [...new Map(items.map(n => [n.issue,n])).values()].map(n => ({...n, score: Math.round(weights.reduce((sum,[,w],i)=>sum+(n.scores[i]??0)*w,0)/100), duplicates: items.filter(x=>x.issue===n.issue).length-1 })).sort((a,b)=>b.score-a.score);
 }
-export function rankNews(items) { return rankAllNews(items).filter(n=>n.score>=70).slice(0,5); }
+export function rankNews(items) { return rankAllNews(items).filter(n=>n.score>=70).slice(0,MAX_NEWSLETTER_ARTICLES); }
 export function escapeHTML(value) { return String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }

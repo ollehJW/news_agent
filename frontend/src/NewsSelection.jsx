@@ -2,20 +2,22 @@ import React from 'react';
 import { Check, Plus, Eye, ExternalLink, Loader2, X } from 'lucide-react';
 
 import { articleTypes } from './ArticlePreferences';
-import { weights } from './lib';
+import { weights, MAX_NEWSLETTER_ARTICLES } from './lib';
 const legacyWeights = [['기술적 중요성', 40], ['기술 주체 경쟁력', 30], ['파급력', 30]];
 
 export default function NewsSelection({ candidates, selected, busy, progress=0, progressMessage='', collectionStats=null, disabled=false, onToggle }) {
+  const atLimit = selected.length >= MAX_NEWSLETTER_ARTICLES;
+  const selectedIds = new Set(selected.map(item => item.id));
   return <section className="panel result-panel">
     <div className="selection-heading">
       <h2>수집한 뉴스 <span className="count">{busy ? '—' : candidates.length}</span></h2>
-      <span aria-live="polite">최종 후보 <b>{selected.length}개</b> 선택</span>
-      <p>중복을 제외한 뉴스입니다. 상위 5개가 기본 선택되며, 선택 버튼으로 최종 후보를 변경할 수 있습니다.</p>
+      <span aria-live="polite">기사 <b>{selected.length} / {MAX_NEWSLETTER_ARTICLES}개</b> 선택</span>
+      <p>상위 {MAX_NEWSLETTER_ARTICLES}개 기사를 기본으로 선택합니다. {atLimit?'다른 기사를 추가하려면 선택한 기사 하나를 해제하세요.':'원하는 기사를 선택하거나 해제하세요.'}</p>
     </div>
     {busy ? <div className="empty" role="status"><Loader2 size={32} className="spin"/><h3>{progressMessage||'Agent가 뉴스를 분석하고 있습니다'}</h3><ol className="collection-stage-list">{['뉴스 수집','주제 확인·중복 통합','중요도 평가'].map((label,i)=><li key={label} className={i===progress?'active':i<progress?'done':''}>{i<progress?<Check size={14}/>:<span>{i+1}</span>}{label}</li>)}</ol></div>
-      : !candidates.length?<div className="empty"><h3>선정할 뉴스가 없습니다</h3><p>수집 기간이나 쿼리·도메인을 조정해 다시 수집해 주세요.</p></div>: candidates.map(n => <article className={`news-row selectable-news ${selected.some(item => item.id === n.id) ? 'is-selected' : ''}`} key={n.id}>
-        <label className="news-select-control" title={selected.some(item => item.id === n.id) ? '최종 후보에서 제외' : '최종 후보에 추가'}>
-          <input className="news-checkbox" type="checkbox" disabled={disabled} aria-label={`${n.title} 선택`} checked={selected.some(item => item.id === n.id)} onChange={() => onToggle(n.id)}/>
+      : !candidates.length?<div className="empty"><h3>선정할 뉴스가 없습니다</h3><p>수집 기간이나 쿼리·도메인을 조정해 다시 수집해 주세요.</p></div>: candidates.map(n => <article className={`news-row selectable-news ${selectedIds.has(n.id) ? 'is-selected' : ''}`} key={n.id}>
+        <label className="news-select-control" title={selectedIds.has(n.id)?'최종 후보에서 제외':atLimit?'선택한 기사 하나를 먼저 해제하세요.':'최종 후보에 추가'}>
+          <input className="news-checkbox" type="checkbox" disabled={disabled || (atLimit && !selectedIds.has(n.id))} aria-label={`${n.title} 선택`} checked={selectedIds.has(n.id)} onChange={() => onToggle(n.id)}/>
           <span className="news-select-indicator" aria-hidden="true"><Check className="selected-mark" size={17} strokeWidth={2.5}/><Plus className="unselected-mark" size={17}/></span>
         </label>
         <div className="news-copy">

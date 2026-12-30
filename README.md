@@ -230,7 +230,7 @@ API 변경 요청에는 `X-WiaNews-Request: 1` 헤더가 필요합니다. 브라
 
 - `sample_articles`: `article_id`, `sample_id`, `domain_id`, `url`, `title`, `published_at`, `content`, `summary`, `image_url`, `favicon_url`, `image_storage_path`, `collected_at`. 같은 샘플의 동일 URL은 한 기사로 저장합니다.
 - `sample_issues`: `issue_id`, `sample_id`, `article_id`, `request_id`, `technical_score`, `organization_score`, `impact_score`, `recency_score`, `total_score`, `rank`, `is_selected`, `duplicate_of_issue_id`, `created_at`. 기사당 최종 분석 한 건을 저장합니다. 점수는 0~100 또는 NULL이며 중복 이슈의 순위는 NULL일 수 있습니다.
-- 기사와 대표 이슈는 같은 샘플 소속이어야 합니다. 중복 이슈는 `duplicate_of_issue_id`로 대표를 참조하고 최종 선택할 수 없습니다. 화면에는 대표 이슈만 표시하며 상위 5개를 기본 선택합니다.
+- 기사와 대표 이슈는 같은 샘플 소속이어야 합니다. 중복 이슈는 `duplicate_of_issue_id`로 대표를 참조하고 최종 선택할 수 없습니다. 화면에는 대표 이슈만 표시하며 상위 7개를 기본 선택합니다.
 - 분석 호출은 `llm_requests.request_id`로 연결할 수 있습니다. 실제 LLM 중복 분석·점수화는 아직 구현하지 않았으며 현재 예시 결과의 request_id는 NULL입니다. 가상 데이터 여부는 기존 작업의 data_mode로 구분합니다.
 - 초안 완성은 같은 sample_id를 유지합니다. 완성 후 재수집·설정·선택 변경 시 새 초안으로 분리하고 도메인·기사·이슈를 복사해 기존 샘플을 보존합니다.
 - 이전 run_articles/run_issues는 이관 후 제거합니다. 기존 가상 기사에 반복된 홈페이지 URL은 하나로 병합합니다. 이관 전 원본 DB는 별도로 백업합니다. 과거 완성 샘플은 당시 스냅샷에 있는 기사를 기준으로 복원하며 저장된 HTML과 원래 스냅샷은 변경하지 않습니다.
@@ -314,10 +314,10 @@ API 변경 요청에는 `X-WiaNews-Request: 1` 헤더가 필요합니다. 브라
 - `backend/samples/sample_preprocessing.py`: 샘플용 주제 적합성·내용 중복을 전체 후보에 대해 한 번에 판단하고 keep_indices 정수 배열만 반환합니다. 구독용 과거 기사 비교는 별도 전처리 모듈로 추가할 예정입니다.
 - `backend/news/news_scoring.py`: 샘플·구독 공통 중요도 계산 및 전처리 통과 기사만 한국어 요약 생성. 호출자가 llm_requests step을 전달합니다.
 - `backend/news/news_analysis_common.py`: 공통 JSON 결과 ID 검증·동시 실행 제한.
-- `backend/samples/sample_collection.py`: 샘플 설정 로딩, 진행 이벤트, 원본·이슈 저장, 상위 5개 기본 선택.
+- `backend/samples/sample_collection.py`: 샘플 설정 로딩, 진행 이벤트, 원본·이슈 저장, 상위 7개 기본 선택.
 
 원본 본문·발행일·대표 이미지 URL·favicon은 sample_articles에, 전처리를 통과한 이슈의 점수와 선택 상태는 sample_issues에 저장합니다. 이미지 파일 다운로드는 수행하지 않으므로 image_storage_path는 NULL입니다. 주제·내용 중복으로 제외한 기사는 원본에만 남고 이슈로 선정하지 않습니다. 인덱스만 반환하므로 제외 사유별 개수나 새 중복 관계를 추정해서 저장하지 않습니다. 실패 시 기존 기사·이슈를 교체하지 않으며, 완료된 샘플의 재수집 결과는 새 초안으로 저장합니다.
 
-점수는 주제 적합성 30%, 산업 활용성 25%, 기술 성숙도 20%, 기술 혁신성 15%, 산업 파급력 10%로 계산합니다. 새 뉴스레터와 기존 구독의 기본 선호 유형은 기업 도입 사례와 제품 출시입니다. 선호 유형 밖의 기사는 주제 적합성만 절반으로 반영하며, 선택을 모두 해제하면 모든 유형을 동등하게 평가합니다. 샘플은 상위 5건을 기본 선택하며 사용자가 변경할 수 있습니다. 같은 샘플을 구독하는 사용자는 선호 유형과 발행본을 공유합니다.
+점수는 주제 적합성 30%, 산업 활용성 25%, 기술 성숙도 20%, 기술 혁신성 15%, 산업 파급력 10%로 계산합니다. 새 뉴스레터와 기존 구독의 기본 선호 유형은 기업 도입 사례와 제품 출시입니다. 선호 유형 밖의 기사는 주제 적합성만 절반으로 반영하며, 선택을 모두 해제하면 모든 유형을 동등하게 평가합니다. 샘플은 상위 7건을 기본 선택하며 사용자가 1~7건을 골라 작성할 수 있습니다. 같은 샘플을 구독하는 사용자는 선호 유형과 발행본을 공유합니다.
 
 환경변수: `EXA_API_KEY` 필수. 사내 CA 환경은 `EXA_CA_BUNDLE`에 인증서 번들을 지정할 수 있으며, 오래된 사내 CA 확장 호환이 필요할 때만 `EXA_LEGACY_CA=1`을 사용합니다. TLS 인증서/호스트 검증은 유지합니다. 검색은 동시 3개, LLM 전처리는 최대 100건(쿼리 10개 × 10건)의 제목·발행일·URL·하이라이트를 한 번에 비교, 스코어링·요약은 8기사씩 동시 3개, 전체 수집 제한은 360초입니다. 스트림은 10초마다 heartbeat를 보내고 브라우저 연결 종료 시 남은 작업을 취소합니다.

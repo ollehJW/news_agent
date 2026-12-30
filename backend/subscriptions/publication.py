@@ -9,6 +9,7 @@ from datetime import datetime,date,time,timedelta,timezone
 from pathlib import Path
 from weakref import WeakValueDictionary
 from fastapi import HTTPException
+from backend.core.limits import MAX_NEWSLETTER_ARTICLES
 from backend.core.auth import database,now
 from backend.core.error_storage import record_error
 from backend.core.tracking import llm_user_context
@@ -141,7 +142,7 @@ async def get_edition(sub,day):
         # Avoid silently issuing an incomplete edition while evaluation is still pending.
         if any(not evaluation_complete(a) for a in rows):raise HTTPException(409,'구독 기사 평가가 완료되지 않았습니다.')
         ranked = await rank_newsletter(sub['topic'], rows, types, 'subscription_article_scoring')
-        candidates = [a for a in ranked if a['total_score'] >= 50][:5]
+        candidates = [a for a in ranked if a['total_score'] >= 50][:MAX_NEWSLETTER_ARTICLES]
         if not candidates:return None
         selected,request_id=await select_issues(sub['topic'],candidates)
         if not selected:return None

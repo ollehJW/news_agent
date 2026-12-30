@@ -5,6 +5,7 @@ import uuid
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from backend.core.limits import MAX_NEWSLETTER_ARTICLES
 from backend.core.auth import database, now
 from backend.core.error_storage import ErrorRoute, tracked_member_user, record_sample_error
 from backend.core.tracking import sample_context
@@ -44,7 +45,7 @@ def save_result(sid,uid,revision,articles,scores):
             a=by_id[score['article_id']]
             db.execute('INSERT INTO sample_articles (sample_id,article_id,request_id,ranking_json) VALUES (?,?,?,?)',
                        (target,a['article_id'],a.get('preprocessing_request_id'),json.dumps(score['ranking'],ensure_ascii=False)))
-            if rank<=5:
+            if rank <= MAX_NEWSLETTER_ARTICLES:
                 db.execute('INSERT INTO sample_issues (issue_id,sample_id,article_id,request_id,rank,created_at) VALUES (?,?,?,?,?,?)',
                            (str(uuid.uuid4()),target,a['article_id'],score['request_id'],rank,stamp))
         set_step(db,target,'news_selection')

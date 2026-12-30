@@ -12,7 +12,7 @@ Reject articles unrelated to the full newsletter topic, navigation/catalog pages
 Deduplicate by the same SPECIFIC SUBTOPIC, not just identical wording or the same announcement. Coverage of the same specific product, technology, research approach or tightly scoped issue is redundant even if it adds new metrics, features, release updates or follow-up developments. Do not retain incremental updates as exceptions.
 Do not equate the entire newsletter topic, a broad technology category, or a company alone with one specific subtopic: unrelated products or different research approaches from the same organization may remain.
 The recent_articles array is comparison-only history already added within the last seven days. Reject ANY new candidate on a specific subtopic already represented there. Never select or output a history item.
-Across new_candidates, keep at most one representative per specific subtopic. Prefer original evidence, clear technical detail and substantive coverage. Do not score or rank by importance and do not limit the result to five.
+Across new_candidates, keep at most one representative per specific subtopic. Prefer original evidence, clear technical detail and substantive coverage. Do not score or rank by importance and do not impose an article quota.
 Return ONLY {"keep_indices":[...]} using unique ascending one-based integer indices from new_candidates. Return an empty array if nothing qualifies. Do not return history indices, reasons, scores, titles or summaries.'''
 
 
