@@ -16,9 +16,9 @@ export default function ArticlePreferences({ value = defaultTypes, onChange, dis
   function toggle(key) {
     onChange(value.includes(key) ? value.filter(type => type !== key) : [...value, key]);
   }
-  return <div className="article-preferences" role="group" aria-label="기사 선호 유형">
-    <div className="article-pref-title">기사 선호 유형 <small>복수 선택</small></div>
-    <p>선택한 유형을 우선 추천합니다. 모두 해제하면 유형에 관계없이 평가합니다.</p>
+  return <div className="article-preferences" role="group" aria-label="수집 카테고리">
+    <div className="article-pref-title">수집 카테고리 <small>복수 선택</small></div>
+    <p>기사 한 건에 여러 카테고리가 붙을 수 있습니다. 선택한 카테고리와 하나 이상 일치하는 기사만 후보에 포함합니다. 모두 해제하면 전체가 대상입니다.</p>
     <div className="article-pref-options">
       {Object.entries(articleTypes).map(([key, label]) => {
         const active = value.includes(key);

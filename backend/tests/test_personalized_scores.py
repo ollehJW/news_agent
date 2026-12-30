@@ -19,20 +19,21 @@ class PersonalizedScoreTests(unittest.IsolatedAsyncioTestCase):
                 url, collected_at, ranked_at, summary, content, image_url, technical_score,
                 organization_score, impact_score, domain_id);
             INSERT INTO articles(article_id,total_score,url) VALUES('a',69,'https://example.org');
-            CREATE TABLE sample_articles(sample_id,article_id,total_score);
-            INSERT INTO sample_articles VALUES('s1','a',74),('s2','a',82);
+            CREATE TABLE sample_articles(sample_id,article_id,total_score,ranking_json);
+            INSERT INTO sample_articles VALUES('s1','a',74,NULL),('s2','a',82,NULL);
             CREATE TABLE subscripted_articles(sample_id,article_id,collected_at,ranking_json,
                 total_score INTEGER GENERATED ALWAYS AS (json_extract(ranking_json,'$.score')) STORED);
             INSERT INTO subscripted_articles(sample_id,article_id) VALUES('s1','a');
             CREATE TABLE domains(domain_id,host);
             CREATE TABLE users(user_id,full_name);
             CREATE TABLE subscription_settings(subscription_id,name);
-            CREATE TABLE sample_details(sample_id,topic);
-            INSERT INTO sample_details VALUES('s1','topic'),('s2','other');
+            CREATE TABLE sample_details(sample_id,topic,user_id);
+            CREATE TABLE sample_queries(sample_id,position,query);
+            INSERT INTO sample_details VALUES('s1','topic','u'),('s2','other','u');
             CREATE TABLE sample_newsletters(sample_id,preferred_types);
             INSERT INTO sample_newsletters VALUES('s1','[]');
-            CREATE TABLE subscriptions(subscription_id,sample_id,user_id,status);
-            INSERT INTO subscriptions VALUES('one','s1','u','active'),('two','s2','u','active');
+            CREATE TABLE subscriptions(subscription_id,sample_id,user_id,status,created_at);
+            INSERT INTO subscriptions VALUES('one','s1','u','active','2026'),('two','s2','u','active','2026');
         """)
         for module in (news, score_storage):
             ctx = patch.object(module, 'database', lambda: nullcontext(db))
@@ -49,18 +50,19 @@ class PersonalizedScoreTests(unittest.IsolatedAsyncioTestCase):
         self.check_views(None, 69)
         self.check_views('one', 74)
 
-        async def rate(topic, rows, types, operation):
-            rows[0].update(total_score=0, ranking={'score': 0})
+        async def rate(topic, rows, types, operation, *, context):
+            rows[0].update(total_score=0, ranking={'score': 0, 'version': 3, 'article_types': ['research'], 'preferred': True})
             return rows
 
         with patch.object(score_storage, 'rank_newsletter', side_effect=rate) as model:
             for _ in range(2):
                 row = dict(self.db.execute("""SELECT a.*,s.ranking_json,s.total_score AS subscription_score
                     FROM articles a JOIN subscripted_articles s USING(article_id)""").fetchone())
-                ranked = await score_storage.subscription_ranking('s1', 'topic', [], [row])
+                ranked = await score_storage.subscription_ranking('s1', 'topic', [], [row], context=score_storage.subscription_context(self.db, 's1', 'topic'))
                 self.assertEqual(ranked[0]['total_score'], 0)
             model.assert_awaited_once()
         self.check_views(None, 0)
         self.check_views('one', 0)
+        self.assertEqual(news.preview_news('a', 'one')['article_types'], ['research'])
         self.check_views('two', 82)
         self.assertTrue(news.preview_news('a')['personalized'])

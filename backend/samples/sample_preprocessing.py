@@ -3,6 +3,7 @@ import json
 from fastapi import HTTPException
 from backend.core.limits import MAX_ARTICLE_CANDIDATES
 from backend.integrations.llm_client import chat_completion, InvalidLLMResponse
+from backend.news.ranking import CONTEXT_PROMPT
 from backend.news.news_analysis_common import object_schema
 
 PREPROCESS_SCHEMA=object_schema({'keep_indices':{'type':'array','items':{'type':'integer'}}})
@@ -17,16 +18,16 @@ Do not merge distinct milestones, releases, results or findings merely because t
 Do not rank by importance or impose an article quota; subsequent scoring handles ranking. Return all relevant, nonredundant representatives, or an empty array if none qualify.
 Return ONLY the JSON object with keep_indices, a unique ascending list of supplied integer indices. Never output IDs, titles, summaries, reasons, scores, duplicate groups, rejected indices, or explanatory text. Do not invent indices or facts.'''
 
-async def preprocess_articles(topic,articles,on_progress):
+async def preprocess_articles(topic,articles,on_progress, *, context=None):
     if not articles:return []
     if len(articles) > MAX_ARTICLE_CANDIDATES:
         raise HTTPException(500, f'수집된 기사 후보가 분석 한도 {MAX_ARTICLE_CANDIDATES}건을 초과했습니다.')
     await on_progress(1,f'기사 {len(articles)}건의 주제 관련성과 내용 중복을 함께 확인하고 있어요')
-    payload={'topic':topic,'articles':[
+    payload={'topic':topic,**(context or {}),'articles':[
         {'index':i,'title':a['title'],'published_at':a['published_at'],'url':a['url'],'highlights':a.get('highlights') or []}
         for i,a in enumerate(articles,1)]}
     raw=await chat_completion([
-        {'role':'system','content':PREPROCESS_PROMPT},
+        {'role':'system','content':CONTEXT_PROMPT + PREPROCESS_PROMPT},
         {'role':'user','content':json.dumps(payload,ensure_ascii=False)},
     ],PREPROCESS_SCHEMA,max_tokens=1000,operation='sample_article_preprocessing',schema_name='sample_article_indices')
     try:

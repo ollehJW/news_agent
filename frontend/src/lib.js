@@ -1,6 +1,6 @@
 export const MAX_NEWSLETTER_ARTICLES = 7;
 export const MAX_COLLECTION_QUERIES = 10;
-export const weights = [['주제 적합성',30],['산업 활용성',25],['기술 성숙도',20],['기술 혁신성',15],['산업 파급력',10]];
+export const weights = [['주제 적합성',40],['산업 활용성',25],['기술 성숙도',15],['기술 혁신성',10],['산업 파급력',10]];
 
 export function normalizeDomain(value) {
   const raw = value.trim();

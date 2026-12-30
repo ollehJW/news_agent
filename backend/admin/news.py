@@ -1,4 +1,6 @@
 """Paginated, administrator-only access to the global collected article store."""
+import json
+from backend.news.ranking import RANKING_VERSION
 from fastapi import APIRouter,Depends,HTTPException,Query
 from backend.core.auth import admin_user,database
 
@@ -12,18 +14,28 @@ def news_source(subscription_id):
     # A later scheduled evaluation supersedes the initial sample for this newsletter only.
     source = '''FROM (
         SELECT article_id, max(collected_at) AS collected_at,
-               coalesce(max(scheduled_score), max(sample_score)) AS total_score
+               coalesce(max(scheduled_score), max(sample_score)) AS total_score,
+               coalesce(max(scheduled_rating), max(sample_rating)) AS rating
         FROM (
-            SELECT sample_id, article_id, collected_at, total_score AS scheduled_score, NULL AS sample_score
+            SELECT sample_id, article_id, collected_at, total_score AS scheduled_score, NULL AS sample_score,
+                   ranking_json AS scheduled_rating, NULL AS sample_rating
             FROM subscripted_articles
             UNION ALL
-            SELECT sample_id, article_id, NULL, NULL, total_score FROM sample_articles
+            SELECT sample_id, article_id, NULL, NULL, total_score, NULL, ranking_json FROM sample_articles
         ) links
         WHERE sample_id=(SELECT sample_id FROM subscriptions WHERE subscription_id=?)
         GROUP BY article_id
     ) sa JOIN articles a USING(article_id)'''
     return (source, 'coalesce(sa.collected_at,a.collected_at)', 'coalesce(sa.total_score,a.total_score)',
             'sa.total_score IS NOT NULL OR a.ranked_at IS NOT NULL', (subscription_id,))
+
+
+def show_categories(item):
+    ranking = json.loads(item.pop('rating') or '{}')
+    if ranking.get('version') == RANKING_VERSION:
+        item['article_types'] = ranking['article_types']
+        item['category_match'] = ranking['preferred']
+    return item
 
 
 @router.get('')
@@ -39,8 +51,9 @@ def list_news(page: int=Query(1,ge=1), subscription_id: str | None=None):
             ORDER BY CASE s.status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END,
                      name, owner_name, s.subscription_id''')]
         total = db.execute('SELECT count(*) ' + source, args).fetchone()[0]
-        items = [dict(r) for r in db.execute(f'''
+        items = [show_categories(dict(r)) for r in db.execute(f'''
             SELECT a.article_id,a.title,a.newsletter_title,a.published_at,{score} AS total_score,{personalized} AS personalized,a.url,
+                   {"sa.rating" if subscription_id is not None else "NULL"} AS rating,
                    {collected} AS collected_at
             {source} ORDER BY {collected} DESC,a.article_id DESC LIMIT ? OFFSET ?''',
             (*args, PAGE_SIZE, (page-1)*PAGE_SIZE))]
@@ -53,7 +66,8 @@ def preview_news(article_id: str, subscription_id: str | None=None):
     source, _, score, personalized, args = news_source(subscription_id)
     with database() as db:
         row=db.execute(f'''SELECT a.article_id,a.title,a.newsletter_title,a.published_at,{score} AS total_score,{personalized} AS personalized,a.url,
+                   {"sa.rating" if subscription_id is not None else "NULL"} AS rating,
             a.summary,a.content,a.image_url,a.technical_score,a.organization_score,a.impact_score,d.host
             {source} LEFT JOIN domains d USING(domain_id) WHERE a.article_id=?''',(*args, article_id)).fetchone()
         if not row:raise HTTPException(404,'기사를 찾을 수 없습니다.')
-        return dict(row)
+        return show_categories(dict(row))

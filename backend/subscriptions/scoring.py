@@ -7,7 +7,7 @@ from backend.core.tracking import llm_user_context,subscription_collection_conte
 from backend.news.article_repository import decode
 from backend.news.scoring_rules import evaluation_complete
 from backend.news.news_scoring import score_articles
-from backend.news.ranking import preferences
+from backend.news.ranking import preferences, subscription_context
 from backend.news.score_storage import subscription_ranking
 
 
@@ -16,6 +16,7 @@ async def score_sample_articles(sample_id,day,user_id):
     with database() as db:
         topic = db.execute('SELECT topic FROM sample_details WHERE sample_id=?', (sample_id,)).fetchone()[0]
         types = preferences(db, sample_id)
+        context = subscription_context(db, sample_id, topic)
         articles=[decode(row) for row in db.execute("""SELECT a.*,sa.ranking_json,
             sa.total_score AS subscription_score, r.collection_date FROM articles a
             JOIN subscripted_articles sa USING(article_id)
@@ -37,7 +38,7 @@ async def score_sample_articles(sample_id,day,user_id):
                 by_id = {a['article_id']: a for a in pending}
                 for result in evaluations:
                     by_id[result['article_id']].update(result)
-            await subscription_ranking(sample_id, topic, types, current)
+            await subscription_ranking(sample_id, topic, types, current, context=context)
         return {'evaluated_count':len(pending),'reused_count':len(articles)-len(pending)}
     except Exception as error:
         record_error(user_id,'subscription_article_scoring',error)

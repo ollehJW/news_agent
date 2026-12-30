@@ -15,6 +15,7 @@ from backend.news.article_images import article_image_url
 from backend.news.image_storage import ensure_article_image
 from backend.subscriptions.preprocessing import preprocess_subscription_articles
 from backend.subscriptions.scoring import score_sample_articles
+from backend.news.ranking import subscription_context
 
 KST=ZoneInfo('Asia/Seoul')
 router=APIRouter(prefix='/api/subscriptions',route_class=ErrorRoute)
@@ -145,7 +146,9 @@ async def _collect_sample(sample_id,day,user_id):
                     history_url_excluded=?,candidate_count=? WHERE run_id=? AND attempt_token=? AND status='running' ''',
                     (counts['search_results'],counts['url_duplicates'],counts['invalid_results'],excluded,len(candidates),run['run_id'],run['attempt_token']))
             stage='subscription_article_preprocessing'
-            retained,request_id=await preprocess_subscription_articles(config['topic'],candidates,history)
+            with database() as db:
+                context = subscription_context(db, sample_id, config['topic'])
+            retained,request_id=await preprocess_subscription_articles(config['topic'],candidates,history,context=context)
             stage='subscription_article_storage'
             result,ids=save_candidates(run,config,retained,request_id,counts)
         # Images are optional; a missing image must not undo successful collection.

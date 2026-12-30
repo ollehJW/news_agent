@@ -3,6 +3,7 @@ import json
 from fastapi import HTTPException
 from backend.core.limits import MAX_ARTICLE_CANDIDATES
 from backend.integrations.llm_client import chat_completion,InvalidLLMResponse
+from backend.news.ranking import CONTEXT_PROMPT
 from backend.news.news_analysis_common import object_schema
 
 SCHEMA=object_schema({'keep_indices':{'type':'array','items':{'type':'integer'}}})
@@ -24,13 +25,13 @@ def evidence(article):
     return {k:article.get(k) for k in ('title','published_at','url')}|{'highlights':highlights}
 
 
-async def preprocess_subscription_articles(topic,candidates,history):
+async def preprocess_subscription_articles(topic,candidates,history, *, context=None):
     if not candidates:return [],None
     if len(candidates) > MAX_ARTICLE_CANDIDATES:
         raise HTTPException(500, f'수집된 기사 후보가 분석 한도 {MAX_ARTICLE_CANDIDATES}건을 초과했습니다.')
     raw=await chat_completion([
-        {'role':'system','content':PROMPT},
-        {'role':'user','content':json.dumps({'topic':topic,
+        {'role':'system','content':CONTEXT_PROMPT + PROMPT},
+        {'role':'user','content':json.dumps({'topic':topic,**(context or {}),
             'new_candidates':[{'index':i,**evidence(a)} for i,a in enumerate(candidates,1)],
             'recent_articles':[evidence(a) for a in history]},ensure_ascii=False)}
     ],SCHEMA,max_tokens=1500,operation='subscription_article_preprocessing',schema_name='subscription_article_indices')

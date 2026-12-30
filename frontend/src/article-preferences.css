@@ -12,6 +12,7 @@
 .article-pref-options button:hover:not(:disabled) {border-color:#2862ba}
 .article-pref-options button:disabled {cursor:default;opacity:.7}
 .article-pref-options button:focus-visible {outline:2px solid #235ac0;outline-offset:2px}
+.article-category-label {display:block;color:#285484;font-size:12px;font-weight:600;line-height:1.5;white-space:normal;word-break:keep-all;margin:4px 0}
 .article-rationale strong {display:block;color:#194e9d;margin-bottom:4px}
 @container (max-width:630px) {
   .article-pref-options {grid-template-columns:repeat(2,minmax(0,1fr))}

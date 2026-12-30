@@ -15,7 +15,7 @@ from backend.samples.sample_lifecycle import editable_sample
 from backend.samples.runs import create_run,progress_run,set_step
 from backend.integrations.exa_search import search_articles
 from backend.samples.sample_preprocessing import preprocess_articles
-from backend.news.ranking import preferences, rank_newsletter
+from backend.news.ranking import eligible, newsletter_context, preferences, rank_newsletter
 from backend.news.score_storage import save_latest_scores
 from backend.news.news_scoring import score_articles
 from backend.news.article_repository import prepare_articles
@@ -42,17 +42,21 @@ def save_result(sid,uid,revision,articles,scores):
         db.execute('DELETE FROM sample_articles WHERE sample_id=?',(target,))
         stamp=now()
         by_id={a['article_id']:a for a in articles}
-        for rank,score in enumerate(scores,1):
+        rank = 0
+        for score in scores:
             a=by_id[score['article_id']]
             db.execute('INSERT INTO sample_articles (sample_id,article_id,request_id,ranking_json) VALUES (?,?,?,?)',
                        (target,a['article_id'],a.get('preprocessing_request_id'),json.dumps(score['ranking'],ensure_ascii=False)))
+            if not eligible(score['ranking']):
+                continue
+            rank += 1
             if rank <= MAX_NEWSLETTER_ARTICLES:
                 db.execute('INSERT INTO sample_issues (issue_id,sample_id,article_id,request_id,rank,created_at) VALUES (?,?,?,?,?,?)',
                            (str(uuid.uuid4()),target,a['article_id'],score['request_id'],rank,stamp))
         save_latest_scores(db, scores)
         set_step(db,target,'news_selection')
         return {'sample_id':target,'issues':issue_rows(db,target),'article_count':len(articles),
-                'retained_count':len(scores),'excluded_count':len(articles)-len(scores),'data_mode':'live'}
+                'retained_count':rank,'excluded_count':len(articles)-rank,'category_excluded_count':len(scores)-rank,'data_mode':'live'}
 
 async def run_collection(sid,uid,config,progress):
     sample,domains,queries,revision=config
@@ -64,7 +68,8 @@ async def run_collection(sid,uid,config,progress):
         prepare_articles(articles)
         stage='sample_article_preprocessing'
         progress_run(sample['run_id'],'news_preprocessing')
-        retained=await preprocess_articles(sample['topic'],articles,progress)
+        context = newsletter_context(sample['topic'], queries)
+        retained=await preprocess_articles(sample['topic'],articles,progress,context=context)
         stage='sample_issue_scoring'
         progress_run(sample['run_id'],'news_scoring')
         await progress(2,f'전처리를 통과한 {len(retained)}개 이슈의 중요도를 평가하고 있어요')
@@ -75,7 +80,7 @@ async def run_collection(sid,uid,config,progress):
             for score in scores:
                 score['url'] = by_id[score['article_id']]['url']
                 score['published_at'] = by_id[score['article_id']]['published_at']
-            scores = await rank_newsletter(sample['topic'], scores, sample['preferred_types'], 'sample_issue_scoring')
+            scores = await rank_newsletter(sample['topic'], scores, sample['preferred_types'], 'sample_issue_scoring', context=context)
         stage='sample_collection_save'
         result=save_result(sid,uid,revision,articles,scores)
         result['collection_stats']=counts

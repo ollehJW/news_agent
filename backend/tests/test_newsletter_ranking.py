@@ -46,17 +46,20 @@ class NewsletterRankingTests(unittest.IsolatedAsyncioTestCase):
             data = json.loads(messages[1]['content'])
             values = [(84, 78), (78, 61)] if data['topic']=='manufacturing' else [(40, 30), (99, 91)]
             return json.dumps({'ratings': [
-                dict(article_id=a['article_id'], relevance=r, practicality=p, reason='근거')
+                dict(article_id=a['article_id'], article_types=[a['article_id']], relevance=r, practicality=p, reason='근거')
                 for a, (r,p) in reversed(list(zip(data['articles'], values)))]})
 
         with patch.object(ranking,'chat_completion',side_effect=rates):
             async def run(topic, types):
                 return await ranking.rank_newsletter(topic, [case.copy(),paper.copy()], types, 'sample_issue_scoring')
             ranked = await run('manufacturing', ['adoption','launch'])
-            self.assertEqual([(a['article_id'],a['total_score']) for a in ranked], [('adoption',72),('research',53)])
-            self.assertEqual(ranked[1]['ranking']['scores'],[39,61,42,75,68])
+            self.assertEqual([(a['article_id'],a['total_score']) for a in ranked], [('adoption',74),('research',67)])
+            self.assertEqual(ranked[1]['ranking']['scores'],[78,61,42,75,68])
+            self.assertFalse(ranking.eligible(ranked[1]['ranking']))
             neutral = await run('manufacturing', [])
             self.assertEqual(neutral[1]['ranking']['scores'][0],78)
+            self.assertTrue(ranking.eligible(neutral[1]['ranking']))
+            self.assertEqual(neutral[1]['total_score'], ranked[1]['total_score'])
             research = await run('engineering research', ['research'])
             self.assertEqual(research[0]['article_id'],'research')
             self.assertEqual(case['total_score'],42)

@@ -4,7 +4,7 @@ from backend.news.newsletter_summary import generate_newsletter_summary
 from backend.core.tracking import sample_context
 from backend.core.error_storage import record_sample_error
 from backend.samples.runs import create_run,set_step,prepare_configuration
-from backend.news.ranking import PreferredTypes, preferences, set_preferences
+from backend.news.ranking import eligible, PreferredTypes, preferences, set_preferences
 import json
 import asyncio
 import uuid
@@ -96,11 +96,13 @@ def issue_rows(db, sample_id):
         ranking = json.loads(r['ranking_json']) if r['ranking_json'] else {}
         r['ranking'] = ranking
         r['total_score'] = r['sample_score'] if ranking else r['base_score']
+    rows = [r for r in rows if eligible(r['ranking'])]
     rows.sort(key=lambda r:(-(r['total_score'] or 0),-date.fromisoformat(r['published_at']).toordinal() if r['published_at'] else 0,r['url']))
     return [{'id': r['article_id'], 'issue': r['issue_id'], 'article_id':r['article_id'], 'title': r['newsletter_title'] or r['title'], 'originalTitle':r['title'], 'newsletterTitle':r['newsletter_title'], 'summary': r['summary'],
              'url': r['url'], 'source': r['host'], 'host': r['host'], 'date': r['published_at'],
              'imageUrl': r['image_url'], 'imageAlt': r['newsletter_title'] or r['title'], 'tag': topic,
              'scores': r['ranking'].get('scores', [r['technical_score'],r['organization_score'],r['impact_score']]),
+             'articleTypes': r['ranking'].get('article_types'), 'rankingVersion': r['ranking'].get('version'),
              'articleType': r['ranking'].get('article_type'), 'preferred': r['ranking'].get('preferred'),
              'reason': r['ranking'].get('reason'),
              'score': r['total_score'], 'duplicates': 0, 'selected': r['issue_id'] is not None,
@@ -229,7 +231,7 @@ def set_selection(sample_id: str, body: SelectionBody, user=Depends(member_user)
     with database() as db:
         db.execute("SELECT pg_advisory_xact_lock(741902630)")
         owned_sample(db,sample_id,user['user_id'])
-        existing={r[0] for r in db.execute('SELECT article_id FROM sample_articles WHERE sample_id=?',(sample_id,))}
+        existing={r['article_id'] for r in issue_rows(db, sample_id)}
         chosen=list(dict.fromkeys(body.article_ids))
         if not set(chosen).issubset(existing):
             raise HTTPException(400,'선택한 기사가 해당 작업에 속하지 않습니다.')
