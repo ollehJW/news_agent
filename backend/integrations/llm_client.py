@@ -29,8 +29,24 @@ class InvalidLLMResponse(Exception):
     pass
 
 
+ARTICLE_OPERATIONS = frozenset({
+    'sample_article_preprocessing', 'subscription_article_preprocessing',
+    'issue_scoring', 'sample_issue_scoring', 'subscription_article_scoring',
+    'subscription_issue_selection',
+})
+
+
+def model_for_operation(operation):
+    if operation in ARTICLE_OPERATIONS:
+        return 'gpt-6.2-sol'
+    model = os.getenv('OPENAI_MODEL')
+    if not model:
+        raise ConfigurationError('LLM configuration is incomplete')
+    return model
+
+
 def create_llm_client():
-    values = {key: os.getenv(key, '') for key in ('OPENAI_MODEL', 'OPENAI_API_KEY', 'OPENAI_BASE_URL')}
+    values = {key: os.getenv(key, '') for key in ('OPENAI_API_KEY', 'OPENAI_BASE_URL')}
     if not all(values.values()):
         raise ConfigurationError('LLM configuration is incomplete')
     return AsyncAzureOpenAI(
@@ -59,14 +75,15 @@ def retry_delay(exc):
 
 
 async def chat_completion(messages, schema, max_tokens=16000, operation="domain_recommendation", schema_name="domain_recommendations"):
+    model = model_for_operation(operation)
     for attempt in range(2):
         started = time.monotonic()
-        request_id = start_attempt(operation)
+        request_id = start_attempt(operation, model)
         response = None
         try:
             async with create_llm_client() as client:
                 response = await client.chat.completions.create(
-                    model=os.environ['OPENAI_MODEL'], messages=messages,
+                    model=model, messages=messages,
                     response_format={'type': 'json_schema', 'json_schema': {
                         'name': schema_name, 'strict': True, 'schema': schema}},
                     max_completion_tokens=max_tokens,
@@ -92,15 +109,16 @@ async def chat_completion(messages, schema, max_tokens=16000, operation="domain_
 
 async def stream_chat_completion(messages, schema, max_tokens=4000, operation="domain_shortlist"):
     """Yield live deltas, then a validated completion carrying its tracked request ID."""
+    model = model_for_operation(operation)
     started = time.monotonic()
-    request_id = start_attempt(operation)
+    request_id = start_attempt(operation, model)
     response = None
     text = ''
     finish_reason = None
     try:
         async with create_llm_client() as client:
             stream = await client.chat.completions.create(
-                model=os.environ['OPENAI_MODEL'], messages=messages,
+                model=model, messages=messages,
                 response_format={'type':'json_schema','json_schema':{
                     'name':'domain_recommendations','strict':True,'schema':schema}},
                 max_completion_tokens=max_tokens, stream=True,

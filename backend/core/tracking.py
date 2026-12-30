@@ -1,6 +1,5 @@
 """Per-task run context is inherited by parallel domain-description tasks."""
 from backend.core.paths import BACKEND_DIR
-import os
 import psycopg
 import uuid
 from contextvars import ContextVar
@@ -23,7 +22,7 @@ def init_newsletter_db():
     initialize()
 
 
-def start_attempt(operation):
+def start_attempt(operation, model):
     from backend.subscriptions.usage import subscription_sample_context
     sample_id = sample_context.get()
     user_id = llm_user_context.get()
@@ -35,7 +34,7 @@ def start_attempt(operation):
             user_id = db.execute('SELECT user_id FROM sample_details WHERE sample_id=?',(sample_id,)).fetchone()[0]
         db.execute('''INSERT INTO llm_requests
             (request_id,user_id,step,provider,model,started_at) VALUES (?,?,?,?,?,?)''',
-            (request_id,user_id,step_name(operation),'azure_openai',os.getenv('OPENAI_MODEL',''),now()))
+            (request_id,user_id,step_name(operation),'azure_openai',model,now()))
         subscription_sample = subscription_sample_context.get()
         if subscription_sample and operation.startswith('subscription_'):
             db.execute('INSERT INTO subscription_llm_requests(request_id,sample_id) VALUES (?,?)', (request_id,subscription_sample))
