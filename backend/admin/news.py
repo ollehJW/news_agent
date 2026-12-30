@@ -6,25 +6,29 @@ router=APIRouter(prefix='/api/admin/news',dependencies=[Depends(admin_user)])
 PAGE_SIZE=20
 
 
+def news_source(subscription_id):
+    if subscription_id is None:
+        return 'FROM articles a', 'a.collected_at', 'a.total_score', 'a.ranked_at IS NOT NULL', ()
+    # A later scheduled evaluation supersedes the initial sample for this newsletter only.
+    source = '''FROM (
+        SELECT article_id, max(collected_at) AS collected_at,
+               coalesce(max(scheduled_score), max(sample_score)) AS total_score
+        FROM (
+            SELECT sample_id, article_id, collected_at, total_score AS scheduled_score, NULL AS sample_score
+            FROM subscripted_articles
+            UNION ALL
+            SELECT sample_id, article_id, NULL, NULL, total_score FROM sample_articles
+        ) links
+        WHERE sample_id=(SELECT sample_id FROM subscriptions WHERE subscription_id=?)
+        GROUP BY article_id
+    ) sa JOIN articles a USING(article_id)'''
+    return (source, 'coalesce(sa.collected_at,a.collected_at)', 'coalesce(sa.total_score,a.total_score)',
+            'sa.total_score IS NOT NULL OR a.ranked_at IS NOT NULL', (subscription_id,))
+
+
 @router.get('')
 def list_news(page: int=Query(1,ge=1), subscription_id: str | None=None):
-    # Scheduled collections are shared by subscriptions linked to the same sample.
-    source = 'FROM articles a'
-    collected = 'a.collected_at'
-    args = ()
-    if subscription_id is not None:
-        # One row per sample/article even if it appeared in both collections.
-        source = '''FROM (
-                SELECT sample_id, article_id, max(collected_at) AS collected_at
-                FROM (SELECT sample_id, article_id, collected_at FROM subscripted_articles
-                      UNION ALL SELECT sample_id, article_id, NULL FROM sample_articles) collected_articles
-                WHERE sample_id=(SELECT sample_id FROM subscriptions WHERE subscription_id=?)
-                GROUP BY sample_id, article_id
-            ) sa
-            JOIN articles a ON a.article_id=sa.article_id'''
-        collected = 'COALESCE(sa.collected_at,a.collected_at)'
-        args = (subscription_id,)
-
+    source, collected, score, personalized, args = news_source(subscription_id)
     with database() as db:
         options = [dict(r) for r in db.execute('''
             SELECT s.subscription_id, COALESCE(st.name,n.topic) AS name,
@@ -36,7 +40,7 @@ def list_news(page: int=Query(1,ge=1), subscription_id: str | None=None):
                      name, owner_name, s.subscription_id''')]
         total = db.execute('SELECT count(*) ' + source, args).fetchone()[0]
         items = [dict(r) for r in db.execute(f'''
-            SELECT a.article_id,a.title,a.newsletter_title,a.published_at,a.total_score,a.url,
+            SELECT a.article_id,a.title,a.newsletter_title,a.published_at,{score} AS total_score,{personalized} AS personalized,a.url,
                    {collected} AS collected_at
             {source} ORDER BY {collected} DESC,a.article_id DESC LIMIT ? OFFSET ?''',
             (*args, PAGE_SIZE, (page-1)*PAGE_SIZE))]
@@ -45,10 +49,11 @@ def list_news(page: int=Query(1,ge=1), subscription_id: str | None=None):
 
 
 @router.get('/{article_id}')
-def preview_news(article_id: str):
+def preview_news(article_id: str, subscription_id: str | None=None):
+    source, _, score, personalized, args = news_source(subscription_id)
     with database() as db:
-        row=db.execute('''SELECT a.article_id,a.title,a.newsletter_title,a.published_at,a.total_score,a.url,
+        row=db.execute(f'''SELECT a.article_id,a.title,a.newsletter_title,a.published_at,{score} AS total_score,{personalized} AS personalized,a.url,
             a.summary,a.content,a.image_url,a.technical_score,a.organization_score,a.impact_score,d.host
-            FROM articles a LEFT JOIN domains d USING(domain_id) WHERE a.article_id=?''',(article_id,)).fetchone()
+            {source} LEFT JOIN domains d USING(domain_id) WHERE a.article_id=?''',(*args, article_id)).fetchone()
         if not row:raise HTTPException(404,'기사를 찾을 수 없습니다.')
         return dict(row)

@@ -7,7 +7,7 @@ from backend.integrations.exa_search import canonical_url
 from backend.news.article_images import article_image_url
 from backend.news.scoring_rules import BASE_SCORES,SCORE_VERSION,evaluation_complete
 
-ARTICLE_FIELDS=('domain_id','url','title','newsletter_title','published_at','content','summary','highlights','image_url','image_storage_path','collected_at','request_id',*BASE_SCORES,'article_type','total_score','scored_at','score_version')
+ARTICLE_FIELDS=('domain_id','url','title','newsletter_title','published_at','content','summary','highlights','image_url','image_storage_path','collected_at','request_id',*BASE_SCORES,'article_type','base_score','scored_at','score_version')
 
 def decode(row):
     if row is None:return None
@@ -40,6 +40,7 @@ def resolve_article_domain(db,article):
 
 def store_evaluation(article,score):
     record={**article,**score,'scored_at':now(),'score_version':SCORE_VERSION}
+    record['base_score']=score['total_score']
     record['collected_at']=article.get('collected_at') or now()
     record['image_url']=article_image_url(article.get('image_url'),article.get('favicon_url'))
     record['highlights']=json.dumps(article['highlights'],ensure_ascii=False) if article.get('highlights') is not None else None

@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS articles (
  technical_score REAL CHECK(technical_score BETWEEN 0 AND 100),
  organization_score REAL CHECK(organization_score BETWEEN 0 AND 100),
  impact_score REAL CHECK(impact_score BETWEEN 0 AND 100),
+ base_score REAL CHECK(base_score BETWEEN 0 AND 100), ranked_at TEXT,
  total_score REAL CHECK(total_score BETWEEN 0 AND 100),
  summary TEXT,
  scored_at TEXT, score_version TEXT
@@ -54,6 +55,7 @@ CREATE INDEX IF NOT EXISTS articles_request ON articles(request_id);
 
 CREATE TABLE IF NOT EXISTS subscripted_articles (
  ranking_json TEXT,
+ total_score INTEGER GENERATED ALWAYS AS (json_extract(ranking_json,'$.score')) STORED CHECK(total_score BETWEEN 0 AND 100),
  sample_id TEXT NOT NULL REFERENCES sample_newsletters(sample_id) ON DELETE CASCADE,
  article_id TEXT NOT NULL REFERENCES articles(article_id) ON DELETE RESTRICT,
  request_id TEXT REFERENCES llm_requests(request_id) ON DELETE SET NULL,
@@ -112,6 +114,7 @@ CREATE INDEX IF NOT EXISTS sample_domains_request ON sample_domains(request_id);
 
 CREATE TABLE IF NOT EXISTS sample_articles (
  ranking_json TEXT,
+ total_score INTEGER GENERATED ALWAYS AS (json_extract(ranking_json,'$.score')) STORED CHECK(total_score BETWEEN 0 AND 100),
  sample_id TEXT NOT NULL REFERENCES sample_newsletters(sample_id) ON DELETE CASCADE,
  article_id TEXT NOT NULL REFERENCES articles(article_id) ON DELETE RESTRICT,
  request_id TEXT REFERENCES llm_requests(request_id) ON DELETE SET NULL,

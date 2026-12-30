@@ -84,7 +84,7 @@ def sources(db, sample_id, selected_only=True):
 
 
 def issue_rows(db, sample_id):
-    rows = db.execute('''SELECT a.*,sa.ranking_json,i.issue_id,i.rank AS selected_rank,d.host
+    rows = db.execute('''SELECT a.*,sa.ranking_json,sa.total_score AS sample_score,i.issue_id,i.rank AS selected_rank,d.host
         FROM sample_articles sa JOIN articles a ON a.article_id=sa.article_id
         LEFT JOIN sample_issues i ON i.article_id=a.article_id AND i.sample_id=sa.sample_id
         LEFT JOIN domains d ON d.domain_id=a.domain_id
@@ -95,8 +95,7 @@ def issue_rows(db, sample_id):
     for r in rows:
         ranking = json.loads(r['ranking_json']) if r['ranking_json'] else {}
         r['ranking'] = ranking
-        if ranking:
-            r['total_score'] = ranking['score']
+        r['total_score'] = r['sample_score'] if ranking else r['base_score']
     rows.sort(key=lambda r:(-(r['total_score'] or 0),-date.fromisoformat(r['published_at']).toordinal() if r['published_at'] else 0,r['url']))
     return [{'id': r['article_id'], 'issue': r['issue_id'], 'article_id':r['article_id'], 'title': r['newsletter_title'] or r['title'], 'originalTitle':r['title'], 'newsletterTitle':r['newsletter_title'], 'summary': r['summary'],
              'url': r['url'], 'source': r['host'], 'host': r['host'], 'date': r['published_at'],

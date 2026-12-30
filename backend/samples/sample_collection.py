@@ -16,6 +16,7 @@ from backend.samples.runs import create_run,progress_run,set_step
 from backend.integrations.exa_search import search_articles
 from backend.samples.sample_preprocessing import preprocess_articles
 from backend.news.ranking import preferences, rank_newsletter
+from backend.news.score_storage import save_latest_scores
 from backend.news.news_scoring import score_articles
 from backend.news.article_repository import prepare_articles
 from backend.integrations.llm_client import ConfigurationError, InvalidLLMResponse
@@ -48,6 +49,7 @@ def save_result(sid,uid,revision,articles,scores):
             if rank <= MAX_NEWSLETTER_ARTICLES:
                 db.execute('INSERT INTO sample_issues (issue_id,sample_id,article_id,request_id,rank,created_at) VALUES (?,?,?,?,?,?)',
                            (str(uuid.uuid4()),target,a['article_id'],score['request_id'],rank,stamp))
+        save_latest_scores(db, scores)
         set_step(db,target,'news_selection')
         return {'sample_id':target,'issues':issue_rows(db,target),'article_count':len(articles),
                 'retained_count':len(scores),'excluded_count':len(articles)-len(scores),'data_mode':'live'}

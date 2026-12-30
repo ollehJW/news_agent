@@ -1,4 +1,4 @@
-"""Global scores are for the article catalog. Newsletter ranking adds fit and practicality."""
+"""Base scores are only used before ranking. A personalized total includes fit and practicality."""
 SCORE_VERSION = 'v2'
 BASE_SCORES = ('technical_score', 'maturity_score', 'impact_score')
 
@@ -6,7 +6,7 @@ BASE_SCORES = ('technical_score', 'maturity_score', 'impact_score')
 def weighted_scores(article):
     # Old editions keep their original scores, including the old organization component.
     if article.get('score_version') == 'v1':
-        return {'total_score': article['total_score']}
+        return {'total_score': article['base_score'] if 'base_score' in article else article['total_score']}
     if any(article.get(k) is None for k in BASE_SCORES):
         return {'total_score': None}
     points = sum(article[k] * w for k, w in zip(BASE_SCORES, (15, 20, 10)))

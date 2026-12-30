@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS "sample_queries" (
 );
 CREATE TABLE IF NOT EXISTS "sample_articles" (
  ranking_json TEXT,
+ total_score INTEGER GENERATED ALWAYS AS ((ranking_json::jsonb->>'score')::integer) STORED CHECK(total_score BETWEEN 0 AND 100),
  sample_id TEXT NOT NULL,
  article_id TEXT NOT NULL,
  request_id TEXT,
@@ -124,6 +125,7 @@ CREATE TABLE IF NOT EXISTS "articles" (
  technical_score DOUBLE PRECISION CHECK(technical_score BETWEEN 0 AND 100),
  organization_score DOUBLE PRECISION CHECK(organization_score BETWEEN 0 AND 100),
  impact_score DOUBLE PRECISION CHECK(impact_score BETWEEN 0 AND 100),
+ base_score DOUBLE PRECISION CHECK(base_score BETWEEN 0 AND 100), ranked_at TEXT,
  total_score DOUBLE PRECISION CHECK(total_score BETWEEN 0 AND 100),
  summary TEXT,
  scored_at TEXT, score_version TEXT
@@ -167,6 +169,7 @@ CREATE TABLE IF NOT EXISTS "subscription_collection_runs" (
 );
 CREATE TABLE IF NOT EXISTS "subscripted_articles" (
  ranking_json TEXT,
+ total_score INTEGER GENERATED ALWAYS AS ((ranking_json::jsonb->>'score')::integer) STORED CHECK(total_score BETWEEN 0 AND 100),
             sample_id TEXT NOT NULL,
             article_id TEXT NOT NULL,
             request_id TEXT,
